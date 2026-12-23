@@ -1,398 +1,102 @@
-/**
- * 视频风格统一配置
- * 
- * 从 XuefengAI 迁移的 39 种精选风格，覆盖热门、常用与小众影视创作场景：
- * - 真人（16种）
- * - 2D（12种）
- * - 3D（11种）
- * 
- * 被以下模块引用：
- * - lib/drama/workbench-helpers.ts (STYLE_PRESETS)
- * - lib/video-prompt/shot-shortcuts.ts (快捷指令)
- * - lib/drama/helpers.ts (DEFAULT_VIDEO_STYLE)
- * - skills/video-prompt/SKILL.md (videoStyle 参数)
- */
-
 export type VideoStyleCategory = 'live-action' | '2d' | '3d'
 
 export interface VideoStyle {
   id: string
   label: string
   category: VideoStyleCategory
-  /** 影视工坊持久化和选择器匹配使用，已有值保持稳定。 */
+  description: string
   promptValue: string
-  /** 实际交给图像/视频模型的完整视觉风格描述。 */
   generationPrompt: string
   previewImageUrl: string
 }
 
-const STYLE_PREVIEW_BASE_URL = '/style-previews'
-
-/**
- * 39种精选风格
- * 
- * 设计原则：
- * - 每个风格都有明确的媒介、材质、色彩、光影或构图区分
- * - 覆盖影视创作场景（真人电影 + 2D动画 + 3D动画）
- * - 同类相似风格不重复拆分，避免增加无效选择
- */
-export const VIDEO_STYLES: VideoStyle[] = [
-  // ==================== 真人（16种）====================
-  {
-    id: 'cinematic',
-    label: '电影质感',
-    category: 'live-action',
-    promptValue: '电影级光影, 高对比度, 浅景深, 自然光影',
-    generationPrompt: '真人写实电影质感，电影级布光，高动态范围，真实肤质与材质，克制的电影调色，浅景深，细腻胶片颗粒，明暗层次丰富',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/008-new_cn_urban_drama_realism_style.webp`,
-  },
-  {
-    id: 'korean-drama',
-    label: '韩剧质感',
-    category: 'live-action',
-    promptValue: '韩剧都市柔光, 自然手持跟拍, 柔光滤镜, 浅景深, 暖色调',
-    generationPrompt: '真人韩剧都市美学，柔和高调布光，通透自然肤色，低对比暖调，干净背景，浅景深，细腻浪漫氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/007-new_kdrama_urban_soft_light_style.webp`,
-  },
-  {
-    id: 'japanese-drama',
-    label: '日剧质感',
-    category: 'live-action',
-    promptValue: '日式青春胶片, 自然生活感, 柔和色调, 浅景深',
-    generationPrompt: '真人日式生活电影质感，自然日光，低饱和清透色彩，真实生活场景，轻微胶片颗粒，留白构图，安静细腻氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/006-new_jdrama_life_naturalism_style.webp`,
-  },
-  {
-    id: 'ancient-romance',
-    label: '古装唯美',
-    category: 'live-action',
-    promptValue: '古偶柔光滤镜, 唯美色调, 柔和光影, 浅景深',
-    generationPrompt: '真人古装唯美风格，柔光雾化，雅致传统服饰，精细妆发，低对比粉青色调，轻盈景深，浪漫诗意氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/004-new_guzhuang_romance_soft_light_style.webp`,
-  },
-  {
-    id: 'palace-drama',
-    label: '古装权谋',
-    category: 'live-action',
-    promptValue: '宫斗权谋冷峻, 低饱和冷色调, 压迫感, 紧张氛围',
-    generationPrompt: '真人古装权谋正剧风格，庄重宫廷美术，低饱和冷色调，硬朗侧光，深景深，对称构图，克制压迫氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/002-palace_intrigue_cover_q50.webp`,
-  },
-  {
-    id: 'wuxia',
-    label: '武侠江湖',
-    category: 'live-action',
-    promptValue: '武侠江湖写实摄影, 动作张力, 自然光影, 电影质感',
-    generationPrompt: '真人武侠电影风格，写实东方山水与古建筑，利落服饰纹理，强动作张力，风沙与衣袂动态，冷暖对比光影，开阔电影构图',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/009-wuxia_jianghu_cover_q50.webp`,
-  },
-  {
-    id: 'suspense',
-    label: '悬疑冷调',
-    category: 'live-action',
-    promptValue: '国产悬疑冷调, 冷色调, 压迫氛围, 紧张感',
-    generationPrompt: '真人悬疑犯罪电影风格，冷青灰低饱和色调，局部硬光与深阴影，潮湿环境反光，倾斜或压迫构图，紧张未知氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/003-new_cn_suspense_cold_realism_style.webp`,
-  },
-  {
-    id: 'hongkong-90s',
-    label: '港风复古',
-    category: 'live-action',
-    promptValue: '90年代港片风格, 复古港风, 高对比度, 电影质感',
-    generationPrompt: '真人90年代香港电影风格，霓虹街景，青绿与暖红对比色，强反差光影，颗粒胶片质感，手持纪实感，浓郁都市情绪',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/031-novel_style_row_052.webp`,
-  },
-  {
-    id: 'retro-film',
-    label: '复古胶片',
-    category: 'live-action',
-    promptValue: '复古电影摄影风格, 胶片颗粒感, 暖黄胶片质感, 年代感',
-    generationPrompt: '真人复古胶片电影风格，柔和暖棕调，明显但细腻的胶片颗粒，轻微褪色与晕光，复古服化道，自然低反差光线',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/012-novel_style_row_054.webp`,
-  },
-  {
-    id: 'rural-period-realism',
-    label: '年代乡土写实',
-    category: 'live-action',
-    promptValue: '中国年代乡土写实电影风格',
-    generationPrompt: '真人中国年代乡土写实电影风格，20世纪乡村生活场景，朴素服装与真实生活道具，自然日光，低饱和土黄色与青灰色调，纪实构图，克制表演，细腻胶片颗粒',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/014-novel_style_row_033.webp`,
-  },
-  {
-    id: 'cyberpunk',
-    label: '赛博朋克',
-    category: 'live-action',
-    promptValue: '霓虹赛博电影风格, 冷蓝紫色调, 未来科幻, 高对比度',
-    generationPrompt: '真人赛博朋克电影风格，未来高密度城市，蓝紫霓虹与红色点光源，湿地反射，机械细节与全息界面，高对比暗调，迷雾体积光',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/013-novel_style_row_042.webp`,
-  },
-  {
-    id: 'war-epic',
-    label: '战争史诗',
-    category: 'live-action',
-    promptValue: '真人史诗战争电影风格',
-    generationPrompt: '真人史诗战争电影风格，宏大战场与真实年代装备，低饱和土灰色调，烟尘体积光，强烈逆光，大全景层次，沉重壮阔氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/021-novel_style_row_037.webp`,
-  },
-  {
-    id: 'western-wilderness',
-    label: '荒野西部',
-    category: 'live-action',
-    promptValue: '真人荒野西部电影风格',
-    generationPrompt: '真人荒野西部电影风格，辽阔荒原与边境小镇，粗粝皮革和木材，低饱和沙土色，强烈日照与长阴影，宽银幕构图，风沙颗粒，孤独冒险氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/019-novel_style_row_044.webp`,
-  },
-  {
-    id: 'classic-black-white',
-    label: '经典黑白',
-    category: 'live-action',
-    promptValue: '真人经典黑白电影风格',
-    generationPrompt: '真人经典黑白电影风格，高反差单色影调，银盐胶片颗粒，硬朗轮廓光，深阴影，经典三点布光，克制戏剧化构图',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/036-novel_style_row_053.webp`,
-  },
-  {
-    id: 'horror-film',
-    label: '恐怖电影',
-    category: 'live-action',
-    promptValue: '真人恐怖电影风格',
-    generationPrompt: '真人恐怖电影风格，低照度冷色调，局部暖色危险光源，深阴影与高反差，幽闭或荒废场景，压迫构图，真实材质，持续不安氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/022-novel_style_row_038.webp`,
-  },
-  {
-    id: 'retro-atomic-punk',
-    label: '复古原子科幻',
-    category: 'live-action',
-    promptValue: '复古未来主义原子朋克风格',
-    generationPrompt: '真人复古未来主义原子朋克风格，1950年代太空时代美学，流线型金属设备，胶片广告色彩，奶油色与橙红配色，明亮硬光，乐观又怪诞的复古科幻氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/001-retro_atomic_punk_cover_800x600.webp`,
-  },
-
-  // ==================== 2D（12种）====================
-  {
-    id: 'chinese-anime',
-    label: '国漫二次元',
-    category: '2d',
-    promptValue: '国漫二次元风格, 国产动漫质感, 2D手绘',
-    generationPrompt: '高质量国漫二维动画风格，清晰利落线稿，东方人物设计，细腻赛璐璐上色，丰富环境层次，电影化光影，稳定统一色彩',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/064-novel_style_row_085.webp`,
-  },
-  {
-    id: 'anime-japanese',
-    label: '日系手绘动画',
-    category: '2d',
-    promptValue: '日系平涂插画风格, 宫崎骏/新海诚风格, 手绘质感, 柔和色调',
-    generationPrompt: '日系手绘二维动画风格，干净线稿，柔和赛璐璐上色，自然清透光线，细腻天空与环境背景，青春生活感，轻盈色彩',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/059-novel_style_row_080.webp`,
-  },
-  {
-    id: 'shanghai-animation',
-    label: '上美画风',
-    category: '2d',
-    promptValue: '上美画风, 中国经典动画风格, 大闹天宫质感, 传统色彩',
-    generationPrompt: '中国经典美术片风格，传统工笔与装饰性造型，民族色彩体系，手绘纹理，平面化构图，含蓄写意，古典叙事气质',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/083-novel_style_row_064.webp`,
-  },
-  {
-    id: 'american-cartoon-2d',
-    label: '美式卡通动画',
-    category: '2d',
-    promptValue: '美国漫画动画插画风格, 迪士尼2D/美漫风格, 明亮色彩',
-    generationPrompt: '美式二维卡通动画风格，富有弹性的角色造型，清晰粗线条，明快高饱和配色，夸张表情与动作，层次清楚的平涂阴影',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/075-novel_style_row_068.webp`,
-  },
-  {
-    id: 'ink-wash',
-    label: '水墨风格',
-    category: '2d',
-    promptValue: '黑白水墨风格, 中国传统水墨, 墨色晕染, 留白意境',
-    generationPrompt: '中国水墨动画风格，宣纸纤维质感，墨色浓淡与自然晕染，大面积留白，写意造型，淡雅设色，诗意流动构图',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/093-novel_style_row_089.webp`,
-  },
-  {
-    id: 'pixel-art',
-    label: '像素风格',
-    category: '2d',
-    promptValue: '像素风格, 复古游戏像素, 8-bit风格, 方块感',
-    generationPrompt: '精致像素艺术风格，清晰像素网格，有限协调色板，逐像素光影与材质，复古游戏美术，轮廓明确，画面细节丰富',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/094-novel_style_row_082.webp`,
-  },
-  {
-    id: 'dark-comic',
-    label: '暗黑漫画',
-    category: '2d',
-    promptValue: '暗黑漫画风格, 悬疑恐怖题材动画, 高对比度, 冷色调',
-    generationPrompt: '暗黑二维漫画风格，锋利线稿与重墨阴影，低饱和冷色，高反差明暗，夸张透视，粗粝纸张纹理，压迫神秘氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/090-novel_style_row_065.webp`,
-  },
-  {
-    id: 'black-white-comic',
-    label: '黑白漫画',
-    category: '2d',
-    promptValue: '黑白二维漫画动画风格',
-    generationPrompt: '黑白二维漫画动画风格，清晰墨线，纯黑白高反差，网点与排线阴影，分镜式构图，夸张透视和动态线，纸张印刷质感，画面无彩色',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/078-novel_style_row_070.webp`,
-  },
-  {
-    id: 'cinematic-painterly',
-    label: '电影厚涂',
-    category: '2d',
-    promptValue: '电影感二维厚涂概念艺术风格',
-    generationPrompt: '电影感二维厚涂动画风格，油画般厚重笔触，半写实人物与环境，综合色块塑造光影，深邃低饱和色彩，史诗场景层次，概念艺术构图，保留可见绘画肌理',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/081-novel_style_row_061.webp`,
-  },
-  {
-    id: 'shonen-anime',
-    label: '热血漫',
-    category: '2d',
-    promptValue: '高质量二维热血漫画动画风格',
-    generationPrompt: '高质量二维热血漫画动画风格，力量感线稿，鲜明赛璐璐上色，速度线与冲击构图，夸张动作张力，高对比光影，热烈饱和色彩',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/079-novel_style_row_081.webp`,
-  },
-  {
-    id: 'crayon-illustration',
-    label: '儿童蜡笔',
-    category: '2d',
-    promptValue: '儿童蜡笔手绘插画风格',
-    generationPrompt: '儿童蜡笔手绘插画风格，明显蜡笔笔触与纸张纹理，稚拙圆润造型，明快温暖配色，简洁构图，童真亲切氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/077-novel_style_row_073.webp`,
-  },
-  {
-    id: 'shadow-puppet',
-    label: '皮影剪纸',
-    category: '2d',
-    promptValue: '中国皮影剪纸动画风格',
-    generationPrompt: '中国皮影与剪纸动画风格，侧面剪影人物，镂空纹样，半透明皮革或纸张质感，平面层叠构图，暖黄背光，传统民间色彩与戏剧舞台感',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/087-novel_style_row_087.webp`,
-  },
-
-  // ==================== 3D（11种）====================
-  {
-    id: '3d-chinese',
-    label: '3D国风动画',
-    category: '3d',
-    promptValue: '3D国风高清渲染风格, 国风3D动画质感, 传统色彩',
-    generationPrompt: '高品质国风三维动画，东方人物与服饰设计，精细布料和发丝材质，传统建筑与山水美术，写实光照，雅致国风配色，电影级渲染',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/042-novel_style_row_005.webp`,
-  },
-  {
-    id: '3d-cartoon',
-    label: '3D卡通动画',
-    category: '3d',
-    promptValue: '3D卡通渲染风格, 国产3D卡通质感, 明亮色彩',
-    generationPrompt: '高品质三维卡通动画，圆润友好的角色造型，柔软材质，明快协调配色，柔和全局光照，清晰表情，细腻动画电影渲染',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/050-novel_style_row_002.webp`,
-  },
-  {
-    id: '3d-american',
-    label: '美式3D动画',
-    category: '3d',
-    promptValue: '美国卡通3D渲染风格, 皮克斯/迪士尼3D风格, 柔和彩色自然光',
-    generationPrompt: '欧美院线级三维动画风格，夸张但可信的角色比例，丰富面部表情，精细毛发与布料，柔和彩色光照，饱满层次，电影级渲染',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/066-novel_style_row_025.webp`,
-  },
-  {
-    id: 'clay-motion',
-    label: '粘土动画',
-    category: '3d',
-    promptValue: '粘土动画风格, 手工柔软质感, 定格动画',
-    generationPrompt: '粘土动画风格，手工捏塑角色与场景，可见指纹和不规则表面，柔软哑光材质，微缩布景，温暖棚拍光线，逐帧手作质感',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/065-novel_style_row_019.webp`,
-  },
-  {
-    id: 'stop-motion',
-    label: '定格动画',
-    category: '3d',
-    promptValue: '定格动画风格, 木偶/纸片硬质材料, 逐帧质感',
-    generationPrompt: '实体模型定格动画风格，木偶或纸艺角色，真实手工接缝与材质，微缩实体布景，棚拍硬光，轻微逐帧顿挫感，复古手作氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/071-novel_style_row_026.webp`,
-  },
-  {
-    id: 'ue5-realistic',
-    label: '高端写实3D',
-    category: '3d',
-    promptValue: 'UE5写实渲染风格, 高端游戏写实质感, PBR渲染',
-    generationPrompt: '高端写实三维CG风格，物理正确的PBR材质，真实全局光照与反射，高精度建模，电影级体积光，丰富环境细节，接近实拍的渲染质感',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/048-novel_style_row_029.webp`,
-  },
-  {
-    id: 'stylized-3d',
-    label: '风格化3D',
-    category: '3d',
-    promptValue: '风格化三维动画渲染风格',
-    generationPrompt: '高品质风格化三维动画，半写实角色比例，造型与材质适度夸张，清晰轮廓与丰富色块，手绘感纹理，电影化布光，在卡通和写实之间保持统一的艺术化渲染',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/027-novel_style_row_010.webp`,
-  },
-  {
-    id: 'cel-shaded-3d',
-    label: '动漫三渲二',
-    category: '3d',
-    promptValue: '动漫三渲二风格',
-    generationPrompt: '动漫三渲二风格，三维角色骨骼与空间，二维赛璐璐明暗分层，干净描边，动画化表情，流畅动作，平面色彩与立体镜头结合',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/046-novel_style_row_003.webp`,
-  },
-  {
-    id: 'miniature-3d',
-    label: '3D微缩景观',
-    category: '3d',
-    promptValue: '三维卡通微缩景观风格',
-    generationPrompt: '三维卡通微缩景观风格，俯视或移轴构图，精巧模型化建筑与人物，丰富微小细节，柔和景深，明快配色，玩具沙盘般精致质感',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/037-novel_style_row_031.webp`,
-  },
-  {
-    id: 'designer-toy-3d',
-    label: '盲盒潮玩',
-    category: '3d',
-    promptValue: '潮玩盲盒三维风格',
-    generationPrompt: '潮玩盲盒三维风格，头身比例夸张的可爱角色，光滑树脂与喷涂材质，干净轮廓，柔和棚拍光，低饱和潮流配色，产品级精致渲染',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/045-novel_style_row_021.webp`,
-  },
-  {
-    id: 'victorian-dark-fantasy',
-    label: '维多利亚暗黑奇幻',
-    category: '3d',
-    promptValue: '维多利亚暗黑奇幻三维动画风格',
-    generationPrompt: '高品质维多利亚暗黑奇幻三维动画，19世纪欧洲哥特建筑与服饰，蒸汽机械、黄铜仪器和神秘学符号，煤气灯与冷雾，深青黑与暗金配色，精细PBR材质，电影级体积光，诡谲庄严氛围',
-    previewImageUrl: `${STYLE_PREVIEW_BASE_URL}/039-novel_style_row_011.webp`,
-  },
+type StyleEntry = [
+  id: string,
+  label: string,
+  description: string,
+  artDirection: string,
+  savedValue?: string,
 ]
 
-/**
- * 获取默认视频风格（电影质感）
- */
+// XuefengAI 短剧工坊正式预设。保留现有预设的持久化值。
+const catalog: Record<VideoStyleCategory, StyleEntry[]> = {
+  'live-action': [
+    ['cinematic', '电影质感', '自然肤质、细腻影调，适合大多数真人剧情。', '真人写实电影摄影。使用克制的中性调色与丰富的明暗过渡，表现真实肤质和材质。以有层次的光线和适度景深突出主体，保留理解环境所需的空间细节。', '电影级光影, 高对比度, 浅景深, 自然光影'],
+    ['korean-drama', '韩剧都市柔光', '通透柔光和清爽布景，适合爱情、轻职场。', '真人都市剧摄影。以大面积柔光描绘通透自然肤色，明部低反差，在简洁背景与人物之间保持轻柔的空间分离。配色清爽协调，不用强烈美颜或过曝。', '韩剧都市柔光, 自然手持跟拍, 柔光滤镜, 浅景深, 暖色调'],
+    ['japanese-drama', '日剧生活感', '自然窗光、生活细节和留白，适合日常、青春、家庭。', '真人日常电影摄影。采用自然环境光、轻微胶片颗粒和清透低饱和色调。构图有呼吸空间，保留真实生活痕迹与人和环境的关系，不做精致棚拍式虚化。', '日式青春胶片, 自然生活感, 柔和色调, 浅景深'],
+    ['ancient-romance', '古装唯美', '轻盈层次和柔化亮部，适合古装爱情、诗意场面。', '真人古装影像的柔化手法。光线像穿过薄纱般扩散，使用雅致的分层设色与细腻的衣料、妆发纹理，在柔和调子中保持眼神与剪影清晰。', '古偶柔光滤镜, 唯美色调, 柔和光影, 浅景深'],
+    ['palace-drama', '古装权谋', '规整轴线、深纵深和硬侧光，适合谈判、对峙。', '真人古装正剧摄影。用有秩序的轴线、层叠空间与克制的色彩建立仪式感。稍硬侧光勾勒人物和器物，暗部庄重但不丢失层级。', '宫斗权谋冷峻, 低饱和冷色调, 压迫感, 紧张氛围'],
+    ['wuxia', '武侠江湖', '看得清身法和衣料动势，适合武侠、旅途、追逐。', '真人武侠电影摄影。以扎实的空间透视、清楚的身体力线与衣料动势表现动作；环境留出行进空间，天然材质、侧逆光与适度尘雾增强纵深。', '武侠江湖写实摄影, 动作张力, 自然光影, 电影质感'],
+    ['suspense', '悬疑冷调', '冷灰压低情绪，但关键线索和空间可读。', '真人推理悬疑电影。使用克制的冷灰与局部定向照明。以门框、重复结构或不对称构图营造紧张感，关键道具、表情和空间关系保持可辨，不靠全黑或惊吓元素。', '国产悬疑冷调, 冷色调, 压迫氛围, 紧张感'],
+    ['hongkong-90s', '90 年代港片', '暖红冷绿混合实景光，适合复古都市、港式动作。', '真人模拟胶片都市摄影。利用钨丝暖红与荧光冷绿的实际光源形成色温对撞，配合粗颗粒、中等硬反差与近距离实景构图。不生成未来机甲或全息图。', '90年代港片风格, 复古港风, 高对比度, 电影质感'],
+    ['rural-period-realism', '年代乡土写实', '朴素实景与生活磨损，适合乡村、家族、年代戏。', '真人乡土年代剧摄影。突出泥土、木头、粗布、陶器等设定材质的使用痕迹，采用朴素环境光、土灰与植物色，真实可走动的实景纵深，不套用城市怀旧滤镜。', '中国年代乡土写实电影风格'],
+    ['cyberpunk', '赛博朋克', '高密度未来空间、霓虹和湿面反光。', '真人赛博科幻美术。密集层叠的技术结构、精细人机界面、蓝紫与局部暖色人工点光，湿材料反射与方向明确的雾光。反光不能盖住主体，不加可读广告文字。', '霓虹赛博电影风格, 冷蓝紫色调, 未来科幻, 高对比度'],
+    ['war-epic', '战争史诗', '烟尘、战地材质与多层规模感，适合历史群像。', '真人史诗摄影。前景人物和远处群体形成明确尺度，强化粗粝物料、风尘、空气透视和土灰影调。服化道遵循剧本时代，不强加某国军服，不靠血腥表现规模。', '真人史诗战争电影风格'],
+    ['western-wilderness', '荒野西部', '干燥材质、长阴影与空旷地平线，适合边境冒险。', '真人荒野宽阔摄影。强调硬日照、长阴影、干燥尘土与粗皮革、木材、岩石的表面结构。低饱和沙土色和宽阔远景表现地理距离，不强制将人物改成牛仔。', '真人荒野西部电影风格'],
+    ['classic-black-white', '银盐黑白电影', '纯灰阶、银盐颗粒和清晰轮廓。', '真人银盐黑白摄影。纯灰阶保留完整灰度梯度，使用方向性光线、轮廓光和阴影切面塑形，辅以低强度银盐颗粒。无残留彩色、无复古棕色滤镜。', '真人经典黑白电影风格'],
+    ['horror-film', '恐怖电影', '局部灯光、遮挡和大暗区，适合怪谈、密室。', '真人心理恐怖影像。利用低光、空间遮挡、局部实光与大块暗面，让画面只透露部分信息。主要轮廓必须可读，不以冷色本身代替恐惧，也不强加伤口或怪物。', '真人恐怖电影风格'],
+    ['retro-atomic-punk', '复古原子科幻', '流线仪器、珐琅色与明亮硬光，适合复古未来。', '真人复古未来美术。以圆弧流线、旋钮刻度的机械结构、珐琅与拉丝金属形成时代想象，使用奶油色和橙红色的清晰色块与亮硬光。不用当代触屏或霓虹赛博视觉。', '复古未来主义原子朋克风格'],
+    ['handheld-documentary', '手持纪实', '环境实光和旁观距离，适合纪实、伪纪录、现实题材。', '真人观察式纪实摄影。以现场实光、日常表面与接近人眼的景深为主，构图可略偏心但关键信息稳定可辨。不刻意布置唯美轮廓光，不用运动模糊伪装手持感。'],
+    ['high-key-sitcom', '高调情景喜剧', '均匀明亮、多人反应清晰，适合办公室与家庭轻喜。', '真人情景喜剧摄影。高调均匀填光、清晰布景与稳定中景组织多人关系，每位人物的表情和动作都有独立读数。采用明快有秩序的颜色，不用浪漫柔焦或极浅景深。'],
+    ['practical-hard-scifi', '硬科幻实拍', '可信工程结构和功能照明，适合太空、实验室、未来设施。', '真人硬科幻实景摄影。控制件、承重、接缝和维修区域有可信功能，哑光复合材料与实用照明构成克制配色。保持实体尺度和光照逻辑，不用复古旋钮堆砌、霓虹或浮夸魔法光。'],
+  ],
+  '2d': [
+    ['chinese-anime', '国漫二次元', '清爽线稿、细腻分色，适合都市与校园剧情。', '国漫二维动画。清而有力度的线稿、舒展的人物比例和东方形体韵律，使用细分层赛璐璐色块与富于纵深的环境，主色清晰且镜头间统一。', '国漫二次元风格, 国产动漫质感, 2D手绘'],
+    ['immortal-ink', '国风仙侠', '飞动线条与云雾留白，适合仙门、神话奇遇。', '东方仙侠二维动画。以提按分明的长线表现形体走势，层层轻薄设色和冷暖渐变区分虚实，强调飘逸轮廓、通透背光与大面积空气留白。材质点缀细线高光，不强加法术、古装或道具。'],
+    ['pastoral-anime', '宫崎骏风格', '朴素人物与手绘自然，适合田园奇遇与治愈故事。', '日式田园手绘动画。用松弛的铅笔线、简朴圆润的五官与两阶平涂表现角色，环境用不透明水粉层叠出植物、旧物和空气的细节。色调温厚，光影有自然呼吸感，避免数码镜头光斑与塑料高光。'],
+    ['luminous-anime', '新海诚风格', '通透天空、彩色逆光，适合青春与都市爱情。', '现代日系光影动画。细线平涂的主体与精密透视的环境并置，多层透明色渐变拉开远近，冷蓝阴影衬暖色边光，材质映出环境色，细小高光通透而不过曝。不用厚笔触或写实皮肤。'],
+    ['battle-anime', '日式热血动漫', '《龙珠》式硬朗线条与爆发力，适合格斗、冒险。', '经典日式热血格斗动画。粗细分明的墨线勾出棱角与力量，眉眼锐利，明快原色大块平涂配切面硬阴影。动作时强调发力轴和近大远小，静态时轮廓干净，不加美漫网点或无关特效。'],
+    ['romance-anime', '日式少女动漫', '细线、明亮眼神和柔彩，适合恋爱与青春成长。', '日式少女漫画彩绘。细而轻的线条、纤长的造型、富有层次的眼神和细碎发丝高光，采用轻柔的粉彩叠色和简化的浅色背景突出微表情。保持物品辨识度，不强加花瓣、爱心或漫画文字。'],
+    ['classic-fairytale', '迪士尼经典动画', '流畅手绘线条和水粉布景，适合童话与歌舞。', '经典美式手绘童话动画。用流动的弧形轮廓、优雅舒展的造型与富有表演感的眉眼塑形。前景干净分色，背景用细腻的水粉布景叠出纵深，光色柔和，保持纯二维，不用三维高光或滑稽橡皮形变。'],
+    ['hero-comic', '漫威英雄漫画', '大块墨影、彩色网点，适合英雄群像与动作戏。', '美式彩色超级英雄漫画。强调结实的解剖体块、雕塑般的明暗和外粗内细的黑墨线，辅以方向性排线、鲜明撞色和局部印刷网点。透视有冲击力，不生成文字、对话框、标志或分格。'],
+    ['american-cartoon-2d', '美式搞笑卡通', '弹性造型、粗线和夸张表情，适合喜剧与亲子。', '美式二维卡通。使用粗细有弹性的清楚描边、鲜明实色和拉伸压缩的形体演出。动作与表情信号直观，平涂干净，不把所有主体画成写实比例。', '美国漫画动画插画风格, 迪士尼2D/美漫风格, 明亮色彩'],
+    ['shanghai-animation', '中国经典美术动画', '传统装饰轮廓与矿物色块，适合民俗、美术寓言。', '中国经典二维美术动画。造型概括传神，装饰性轮廓流畅，朱砂、石青和石绿式不透明色块与图案有韵律，不用墨色主导的溶边或现代矢量图标。', '上美画风, 中国经典动画风格, 大闹天宫质感, 传统色彩'],
+    ['ink-wash', '东方水墨', '干湿墨与宣纸留白，适合写意山水和武侠。', '东方二维水墨。角色、场景和道具都用墨块与用笔塑形，保留宣纸纤维、干湿笔墨、虚实留白及清雅点色。关键轮廓仍可辨，不用三维前景、厚重油彩或多色水彩覆盖。', '黑白水墨风格, 中国传统水墨, 墨色晕染, 留白意境'],
+    ['silk-painting', '古典工笔重彩', '绢本细线、层层晕染，适合古典人物与宫廷。', '东方工笔重彩。以匀细的游丝线和严谨的双钩勾勒形体，淡赭绢底上以石青、朱砂、石绿等矿物色层层分染，细节以局部描金和纹饰收束，结构清楚而不追求摄影立体感。不用水墨泼洒或大色块平贴。'],
+    ['dark-comic', '暗黑漫画', '少量冷色配成片重墨，适合暗黑奇幻、悬疑。', '暗黑彩色二维漫画。以大块实黑阴影和尖锐透视为骨架，保留深青、暗酒红等少量清晰彩色。粗糙印墨和线条体现压力，不做纯黑白网点版。', '暗黑漫画风格, 悬疑恐怖题材动画, 高对比度, 冷色调'],
+    ['black-white-comic', '黑白漫画', '黑白墨线与印刷网点，适合推理与剧情漫。', '黑白印刷漫画。明确纯黑与纸白，网点和排线生成中间调，轮廓与动作可读。禁止彩色、软摄影渐变、对话框和印刷文字。', '黑白二维漫画动画风格'],
+    ['cinematic-painterly', '电影厚涂', '不透明色块与厚笔触，适合史诗、奇幻、情绪段落。', '二维不透明厚涂。保留可见覆盖笔触与半写实造型，以较大色块塑造实体、光线和空间层次，区别于湿画法水彩、线稿赛璐璐与写实三维。', '电影感二维厚涂概念艺术风格'],
+    ['transparent-watercolor', '透明水彩绘本', '透纸白的彩色薄染和自然渗边，适合治愈、童话。', '透明彩色水彩绘本。彩色薄染保留纸白和轻描轮廓，可见水迹回流、软硬交替的积色边缘与不透明留白。区别于以黑墨为主的水墨、厚涂和粉蜡。'],
+    ['simple-line', '简笔动画', '少量流畅轮廓、留白和点色，适合轻叙事和教程。', '简笔二维动画。以少量深色线条与几何轮廓交代姿态，大面积干净留白，仅保留少量平涂点色，不用密集排线、厚重阴影或三维材质。'],
+    ['pixel-art', '复古像素', '锐利的统一像素格和有限色板，适合复古冒险。', '纯二维像素动画。全部图形共享同一像素网格，用有限调色板、像素簇和少量抖动组织光影，禁止矢量平滑、模糊滤镜、三维体素和游戏 UI。', '像素风格, 复古游戏像素, 8-bit风格, 方块感'],
+  ],
+  '3d': [
+    ['3d-chinese', '国漫写实 3D', '东方五官、细致材质，适合现实剧情与武侠。', '国风三维动画。东方曲线的造型节奏、舒展适度动画化的比例、雅致色彩和细致材料，空间有真实接触层级。不自动加汉服、古建或法术，不做大头圆团卡通。', '3D国风高清渲染风格, 国风3D动画质感, 传统色彩'],
+    ['immortal-3d', '国风仙侠 3D', '半透纱衣、玉石光泽，适合修仙与玄幻。', '国风仙侠三维动画。造型轻灵修长，强调悬垂与流动的曲面层次，丝织物半透叠光、石玉温润散射、金属细线高光各有区别。轻薄体积雾与冷暖轮廓光拉开纵深，不擅自加灵兽、法术或更换服饰。'],
+    ['storybook-3d', '迪士尼 3D', '灵动眉眼、丝绸与发丝光泽，适合唯美童话。', '美式浪漫童话三维动画。流畅的弧面与修长轮廓，眉眼和表情细腻灵动，材质以细密发丝、缎面柔光与半透质感呈现。柔和的暖色轮廓光和层次丰富的环境反光塑造体积，不做平涂或大头玩偶。'],
+    ['family-3d', '皮克斯 3D', '几何造型、细腻表情，适合家庭喜剧与成长。', '美式生活故事三维动画。用圆、方、梨形等简练几何体提炼独特轮廓，五官比例有个性，眼神与微表情自然。真实磨损与细微纤维对比概括造型，柔和间接光带出温度。不统一大头幼态，不把物品拟人化。'],
+    ['comedy-3d', '梦工厂 3D', '夸张反应和强烈体型反差，适合冒险喜剧。', '美式动作喜剧三维动画。用夸张的楔形、鲜明的不对称轮廓和强烈的大小反差塑形，眉眼有戏，姿态重心明确。硬侧光切出亮暗面，细致的材质顺着大形组织，节奏利落，不强加搞笑表情。'],
+    ['jrpg-3d', '日系动漫 3D', '硬边分色和描线，适合日式游戏与奇幻冒险。', '日式幻想游戏的三渲二动画。立体造型有分束发型、清楚的面部转折与明亮眼神，保留准确的三维遮挡与透视，表面用少级硬阶赛璐璐阴影、局部轮廓线与利落的高光色块。避免真实皮肤纹理或美漫印刷网点。'],
+    ['3d-cartoon', '萌系卡通 3D', '圆润简形、明快色块和柔软阴影，适合亲子、治愈。', '萌系三维动画。采用圆润紧凑、能一眼读懂的体块，较少的明快大色块，柔和接触阴影和亲和表情。控制毛发与复杂装饰，不做接近真人的皮肤或硬塑料反光。', '3D卡通渲染风格, 国产3D卡通质感, 明亮色彩'],
+    ['ue5-realistic', '超写实 CG', '物理材质、真实反射与完整光照，适合写实 CGI。', '高端写实三维 CGI。建模比例符合物理尺度，以可解释的材质粗糙度、精确反射、全局光和细接触阴影让环境具备实际深度，不使用卡通描边或手绘材质。', 'UE5写实渲染风格, 高端游戏写实质感, PBR渲染'],
+    ['mechanical-3d', '科幻机甲', '精密装甲、机械关节，适合机战与未来科幻。', '硬表面科幻三维美术。以大块装甲切面、中型关节与少量精密连接件形成清楚的层级，区分喷涂面、裸金属与玻璃，强调边缘磨损和受力结构。功能光点到为止，保留人物与自然物原有材质，不把人物改成机器人。'],
+    ['victorian-dark-fantasy', '暗黑奇幻', '暗金机械、哥特形体和体积光，适合异世界。', '维多利亚暗黑奇幻的三维视觉语言。用黄铜般的暗金光泽、尖拱和机关式曲直折线、深青黑色与边缘体积光组织现有设计，不自动换年代、服饰或添加符文。', '维多利亚暗黑奇幻三维动画风格'],
+    ['stylized-3d', '手绘质感 3D', '立体造型配手绘笔纹，介于写实与平面卡通之间。', '手绘质感三维动画。半写实形体有概括的大平面和清晰的剪影，立体表面保留可见的手绘纹样与渐变体块。保留空间柔和过渡，不使用写实反射或赛璐璐的硬阶明暗。', '风格化三维动画渲染风格'],
+    ['halftone-3d', '美漫混合渲染', '立体透视叠彩色网点，适合潮流动作与街头冒险。', '三维漫画混合渲染。立体几何和纵深透视打底，阴影随曲面转成彩色网点，亮面保留手画局部线条，次轮廓用青红错版色边。撞色分区鲜明，主体轮廓保持清晰，不加分格、漫画文字或整幅色散。'],
+    ['clay-motion', '黏土动画', '哑光黏土、手捏边缘和细微指纹，适合手作童话。', '实体黏土动画美术。角色、道具和布景以柔软黏土捏塑，保持略不规则的边缘、轻微指纹与哑光表面，带真实小型布景的光影。没有光滑树脂、制作人员或摄影棚设备。', '粘土动画风格, 手工柔软质感, 定格动画'],
+    ['needle-felt', '针毡织物动画', '毛毡纤维、缝线和漫反射，适合亲子与治愈。', '针毡织物三维动画。以有方向的毛纤、柔软蓬边、布料接缝及短绒漫反射描述角色和道具。柔接触阴影建立实体感，不用黏土指纹、亮面塑料或硬木纹。'],
+    ['miniature-3d', '微缩景观', '沙盘尺度与精致小世界，适合城镇和微观叙事。', '三维微缩景观。以整体小尺度、可辨的模型材料和手工般的尺度线索组织多层空间，适度景深如微距实拍；只有环境适合时用俯览，不强制角色设定图变多视图或道具拼图。', '三维卡通微缩景观风格'],
+    ['low-poly-adventure', '低多边形游戏风', '清楚的多边切面与大色块，适合复古冒险和科普。', '低多边形三维美术。形体由少量清晰可辨的大平面转折与三角切面构成，低频纹理，按平面整块明暗上色，保持轮廓可读。不是立方体体素、像素贴图或粗糙失焦。'],
+  ],
+}
+
+const preserveStory = '画风只改变美术表现。保留故事与参考素材指定的角色身份、物种、服饰、时代、地点和道具。表情、光线、物件状态以及构图服从本次任务。'
+
+export const VIDEO_STYLES: VideoStyle[] = Object.entries(catalog).flatMap(([category, entries]) =>
+  entries.map(([id, label, description, artDirection, savedValue]) => ({
+    id,
+    label,
+    category: category as VideoStyleCategory,
+    description,
+    promptValue: savedValue ?? label,
+    generationPrompt: `${artDirection}${preserveStory}`,
+    previewImageUrl: `/images/drama-styles/${id}.webp`,
+  })),
+)
+
 export const getDefaultVideoStyle = () => VIDEO_STYLES[0]
-
-/**
- * 获取指定分类的风格列表
- */
-export const getStylesByCategory = (category: VideoStyleCategory) => 
-  VIDEO_STYLES.filter(s => s.category === category)
-
-/**
- * 根据 ID 获取风格
- */
-export const getStyleById = (id: string) => 
-  VIDEO_STYLES.find(s => s.id === id)
-
-/**
- * 根据 promptValue 获取风格（用于匹配用户输入）
- */
 export const getStyleByPromptValue = (promptValue: string) =>
-  VIDEO_STYLES.find(s => s.promptValue === promptValue)
+  VIDEO_STYLES.find(style => style.promptValue === promptValue)
 
-/** 将持久化的稳定风格值解析为实际交给模型的完整描述。 */
 export const resolveVideoStylePrompt = (promptValue: string) =>
   getStyleByPromptValue(promptValue)?.generationPrompt || promptValue
-
-/**
- * 获取所有风格的 ID 列表（用于 SKILL 参数）
- */
-export const getStyleIds = () => VIDEO_STYLES.map(s => s.id)
-
-/**
- * 获取风格预设选项列表（用于下拉选择）
- * 格式：{ value: promptValue, label: label }
- */
-export const getStylePresets = () => VIDEO_STYLES.map(s => ({
-  value: s.promptValue,
-  label: s.label,
-}))

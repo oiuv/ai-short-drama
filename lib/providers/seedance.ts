@@ -1,4 +1,4 @@
-import { getSeedanceModel, normalizeSeedanceDuration } from '../model-config'
+import { getSeedanceModel, SEEDANCE_26_MODEL, validateSeedanceShot } from '../model-config'
 
 export type SeedanceContent =
   | { type: 'text'; text: string }
@@ -31,25 +31,34 @@ export async function createSeedanceTask(input: {
   duration: number
 }): Promise<string> {
   const model = getSeedanceModel(input.model)
-  if (!model.resolutions.includes(input.resolution as never)) {
+  if (!model.resolutions.some(value => value === input.resolution)) {
     throw new Error(`${model.name} 不支持 ${input.resolution}`)
   }
+  const images = input.content.filter(item => item.type === 'image_url')
+  const error = validateSeedanceShot(model, input.duration, images.length)
+  if (error) throw new Error(error)
+  const body = JSON.stringify({
+    model: model.id,
+    content: input.content,
+    ratio: input.ratio,
+    resolution: input.resolution,
+    duration: input.duration,
+    generate_audio: true,
+    watermark: false,
+    return_last_frame: true,
+    ...(model.id === SEEDANCE_26_MODEL ? {
+      output_format: 'mp4',
+      ...(images.some(image => image.role === 'reference_image') ? { omni_reference_task_type: 'reference' } : {}),
+    } : {}),
+  })
+  if (Buffer.byteLength(body) > 64_000_000) throw new Error('参考图片超出请求大小限制，请减少图片或上传较小版本')
   const response = await fetch(API_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${apiKey()}`,
     },
-    body: JSON.stringify({
-      model: model.id,
-      content: input.content,
-      ratio: input.ratio,
-      resolution: input.resolution,
-      duration: normalizeSeedanceDuration(model.id, input.duration),
-      generate_audio: true,
-      watermark: false,
-      return_last_frame: true,
-    }),
+    body,
     signal: AbortSignal.timeout(CREATE_TASK_TIMEOUT_MS),
   })
   const raw = await response.text()

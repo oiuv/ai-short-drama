@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { createEntity, deleteEntity, getProjectBundle, updateEntity } from '@/lib/db'
+import { createEntity, deleteEntity, EntityNameConflictError, getProjectBundle, updateEntity } from '@/lib/db'
 import { fail, ok } from '@/lib/api'
 
 const entitySchema = z.object({
@@ -20,7 +20,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
     if (!getProjectBundle(projectId)) return fail('项目不存在', 404)
     return ok(createEntity(projectId, entitySchema.parse(await request.json())), { status: 201 })
   } catch (error) {
-    return fail(error, error instanceof z.ZodError ? 400 : 500)
+    return fail(error, error instanceof EntityNameConflictError ? 409 : error instanceof z.ZodError ? 400 : 500)
   }
 }
 
@@ -33,7 +33,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ pr
     const entity = updateEntity(body.entityId, body)
     return entity ? ok(entity) : fail('素材不存在', 404)
   } catch (error) {
-    return fail(error, error instanceof z.ZodError ? 400 : 500)
+    return fail(error, error instanceof EntityNameConflictError ? 409 : error instanceof z.ZodError ? 400 : 500)
   }
 }
 

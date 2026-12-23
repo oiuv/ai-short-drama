@@ -5,12 +5,14 @@ import { Clapperboard, Clock3, Loader2, Plus, Save, Sparkles, Trash2, Video } fr
 import { toast } from 'sonner'
 import { confirmToast } from '@/components/confirm-toast'
 import { useTimer } from '@/lib/hooks/use-timer'
-import { SEEDANCE_MODELS } from '@/lib/model-config'
+import { getSeedanceModel, SEEDANCE_MODELS, validateSeedanceShot, type SeedanceModel } from '@/lib/model-config'
+import { findShotPromptBody } from '@/lib/shot-prompt-sections'
 import type { Entity, ProjectBundle, Shot } from '@/lib/types'
 import { requestJson } from './client'
 
 interface Props {
   bundle: ProjectBundle
+  defaultModel: string
   refresh: (quiet?: boolean) => Promise<void>
 }
 
@@ -22,11 +24,11 @@ const SPLIT_FEEDBACK_STAGES = [
   { startsAt: 220, title: '正在检查完整性并组装结果', detail: '核对剧情覆盖、片段时长、素材引用和输出结构。' },
 ] as const
 
-export function StoryboardStep({ bundle, refresh }: Props) {
+export function StoryboardStep({ bundle, defaultModel, refresh }: Props) {
   const confirmedEpisodes = useMemo(() => bundle.episodes.filter(episode => episode.status === 'confirmed'), [bundle.episodes])
   const [episodeId, setEpisodeId] = useState(confirmedEpisodes[0]?.id ?? '')
-  const [model, setModel] = useState<string>(SEEDANCE_MODELS[0].id)
-  const selectedModel = SEEDANCE_MODELS.find(item => item.id === model) ?? SEEDANCE_MODELS[0]
+  const [model, setModel] = useState(defaultModel)
+  const selectedModel = getSeedanceModel(model)
   const [resolution, setResolution] = useState<string>('720p')
   const [splitting, setSplitting] = useState(false)
   const [batching, setBatching] = useState(false)
@@ -38,7 +40,7 @@ export function StoryboardStep({ bundle, refresh }: Props) {
     if (!confirmedEpisodes.some(episode => episode.id === episodeId)) setEpisodeId(confirmedEpisodes[0]?.id ?? '')
   }, [confirmedEpisodes, episodeId])
   useEffect(() => {
-    if (!selectedModel.resolutions.includes(resolution as never)) setResolution(selectedModel.resolutions[0])
+    if (!selectedModel.resolutions.some(value => value === resolution)) setResolution('720p')
   }, [selectedModel, resolution])
 
   const episode = bundle.episodes.find(item => item.id === episodeId)
@@ -103,7 +105,7 @@ export function StoryboardStep({ bundle, refresh }: Props) {
     setSplitting(true)
     try {
       const next = await requestJson<Shot[]>(`/api/projects/${bundle.project.id}/storyboard`, {
-        method: 'POST', body: JSON.stringify({ action: 'generate', episodeId: episode.id }),
+        method: 'POST', body: JSON.stringify({ action: 'generate', episodeId: episode.id, model }),
       })
       await refresh(true)
       toast.success(`DeepSeek 已拆分 ${next.length} 个镜头`)
@@ -146,6 +148,10 @@ export function StoryboardStep({ bundle, refresh }: Props) {
     if (selected.some(shot => dirtyShotIds.has(shot.id))) return toast.error('选中的镜头有未保存修改，请先保存后再批量生成')
     const pending = selected.filter(shot => shot.status !== 'generating' && shot.prompt.trim())
     if (!pending.length) return toast.info('选中的镜头没有可提交任务')
+    for (const shot of pending) {
+      const error = validateSeedanceShot(selectedModel, shot.duration, shot.referenceEntityIds.length)
+      if (error) return toast.error(`镜头 ${shot.shotOrder}：${error}`)
+    }
     if (!await confirmToast({
       title: `提交 ${pending.length} 个视频任务？`,
       description: 'Seedance 任务将按每组 2 个控制并发，提交后可在分镜列表查看进度。',
@@ -177,7 +183,7 @@ export function StoryboardStep({ bundle, refresh }: Props) {
           <div className="min-w-0">
             <div className="label">Shot planning & generation</div>
             <h3 className="display-type text-2xl font-semibold">分镜导演台</h3>
-            <p className="mt-1 text-sm text-[var(--muted)]">DeepSeek 加载 drama-shot-prompt Skill 拆镜，Seedance 2.0 使用选定角色、场景和道具的本地图片 Base64 作为参考。</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">按所选视频模型拆镜、优化和生成，使用角色、场景和道具的本地图片作为参考。</p>
           </div>
           <div className="grid min-w-0 gap-2 sm:grid-cols-2 md:grid-cols-3 min-[1500px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_minmax(88px,.55fr)_auto_auto]">
             <label><span className="label">已定稿分集</span><select className="field" value={episodeId} disabled={workflowBusy} onChange={e => { setEpisodeId(e.target.value); setSelectedShotIds(new Set()) }}>{confirmedEpisodes.map(item => <option key={item.id} value={item.id}>第{item.episodeNumber}集 · {item.title}</option>)}</select></label>
@@ -218,7 +224,7 @@ export function StoryboardStep({ bundle, refresh }: Props) {
             <button className="btn-secondary !min-h-8 !py-1.5" disabled={workflowBusy} onClick={() => setSelectedShotIds(current => current.size === shots.length ? new Set() : new Set(shots.map(shot => shot.id)))}>{selectedShotIds.size === shots.length ? '清空选择' : '全选本集'}</button>
           </div>
           {shots.map(shot => (
-            <ShotCard key={shot.id + shot.updatedAt} shot={shot} entities={availableEntities} ratio={bundle.project.ratio} selected={selectedShotIds.has(shot.id)} locked={workflowBusy} onToggleSelected={() => setSelectedShotIds(current => { const next = new Set(current); if (next.has(shot.id)) next.delete(shot.id); else next.add(shot.id); return next })} onDirtyChange={handleDirtyChange} refresh={refresh} onGenerate={generateVideo} />
+            <ShotCard key={shot.id + shot.updatedAt} shot={shot} entities={availableEntities} ratio={bundle.project.ratio} model={selectedModel} selected={selectedShotIds.has(shot.id)} locked={workflowBusy} onToggleSelected={() => setSelectedShotIds(current => { const next = new Set(current); if (next.has(shot.id)) next.delete(shot.id); else next.add(shot.id); return next })} onDirtyChange={handleDirtyChange} refresh={refresh} onGenerate={generateVideo} />
           ))}
           <button className="panel flex w-full items-center justify-center border-dashed py-5 text-sm font-semibold text-[var(--muted)] hover:border-[var(--projector)] hover:text-[var(--ink)]" disabled={workflowBusy} onClick={() => void add()}><Plus className="mr-2 h-4 w-4" /> 手动追加镜头</button>
         </div>
@@ -227,10 +233,11 @@ export function StoryboardStep({ bundle, refresh }: Props) {
   )
 }
 
-function ShotCard({ shot, entities, ratio, selected, locked, onToggleSelected, onDirtyChange, refresh, onGenerate }: {
+function ShotCard({ shot, entities, ratio, model, selected, locked, onToggleSelected, onDirtyChange, refresh, onGenerate }: {
   shot: Shot
   entities: Entity[]
   ratio: string
+  model: SeedanceModel
   selected: boolean
   locked: boolean
   onToggleSelected: () => void
@@ -239,12 +246,21 @@ function ShotCard({ shot, entities, ratio, selected, locked, onToggleSelected, o
   onGenerate: (shotId: string) => Promise<void>
 }) {
   const [prompt, setPrompt] = useState(shot.prompt)
-  const [duration, setDuration] = useState(shot.duration)
+  const [durationText, setDurationText] = useState(String(shot.duration))
+  const duration = Number(durationText)
   const [referenceIds, setReferenceIds] = useState(shot.referenceEntityIds)
   const [saving, setSaving] = useState(false)
   const [generating, setGenerating] = useState(false)
+  const [showOptimize, setShowOptimize] = useState(false)
+  const [instruction, setInstruction] = useState('')
+  const [optimizing, setOptimizing] = useState(false)
+  const [previousPrompt, setPreviousPrompt] = useState<string | null>(null)
+  const { formatted: optimizeTime } = useTimer(optimizing)
+  const [unplayableVideo, setUnplayableVideo] = useState<string | null>(null)
   const dirty = prompt !== shot.prompt || duration !== shot.duration || JSON.stringify(referenceIds) !== JSON.stringify(shot.referenceEntityIds)
-  const editLocked = locked || shot.status === 'generating'
+  const editLocked = locked || shot.status === 'generating' || optimizing || saving || generating
+  const limitError = validateSeedanceShot(model, duration, referenceIds.length)
+  const canOptimize = Boolean(findShotPromptBody(prompt)?.body.trim())
 
   useEffect(() => {
     onDirtyChange(shot.id, dirty)
@@ -270,8 +286,30 @@ function ShotCard({ shot, entities, ratio, selected, locked, onToggleSelected, o
     try {
       if (dirty) await save(true)
       await onGenerate(shot.id)
+    } catch {
+      // 保存与提交分别显示自己的错误。
     } finally {
       setGenerating(false)
+    }
+  }
+
+  const optimize = async () => {
+    if (editLocked || limitError || !canOptimize || !instruction.trim()) return
+    setOptimizing(true)
+    try {
+      const result = await requestJson<{ prompt: string; warning: string }>(`/api/shots/${shot.id}/optimize`, {
+        method: 'POST',
+        body: JSON.stringify({ model: model.id, prompt, duration, instruction }),
+      })
+      setPreviousPrompt(prompt)
+      setPrompt(result.prompt)
+      setShowOptimize(false)
+      if (result.warning) toast.warning(result.warning, { duration: 8000 })
+      else toast.success('已回填优化结果，请确认后保存')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '分镜优化失败')
+    } finally {
+      setOptimizing(false)
     }
   }
 
@@ -336,30 +374,50 @@ function ShotCard({ shot, entities, ratio, selected, locked, onToggleSelected, o
             <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={selected} disabled={locked} onChange={onToggleSelected} /> 批量选择</label>
             <span className="timecode rounded-md bg-[var(--navy)] px-2.5 py-1 text-xs text-white">SHOT {String(shot.shotOrder).padStart(2, '0')}</span>
             <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusStyle}`}>{shot.status === 'success' ? '已完成' : shot.status === 'generating' ? '生成中' : shot.status === 'failed' ? '失败' : '待生成'}</span>
-            <label className="ml-auto flex items-center gap-2 text-xs text-[var(--muted)]">时长 <input type="number" min={4} max={15} className="field !w-20 !py-1.5" value={duration} disabled={editLocked} onChange={e => setDuration(Math.max(4, Math.min(15, Number(e.target.value) || 4)))} /> 秒</label>
+            <label className="ml-auto flex items-center gap-2 text-xs text-[var(--muted)]">时长 <input type="number" min={model.minDuration} max={model.maxDuration} className="field !w-20 !py-1.5" value={durationText} disabled={editLocked} onChange={e => setDurationText(e.target.value)} /> 秒</label>
           </div>
           <label className="mt-4 block"><span className="label">Seedance 提示词</span><textarea className="field min-h-[35rem] resize-y leading-6" value={prompt} disabled={editLocked} onChange={e => setPrompt(e.target.value)} placeholder="主体、动作、台词、景别、运镜、光线与声音…" /></label>
           <div className="mt-4">
-            <div className="label">Base64 参考素材 · 最多 9 张</div>
+            <div className="label">Base64 参考素材 · {referenceIds.length} / {model.maxImages} 张</div>
             <div className="flex flex-wrap gap-2">
               {entities.map(entity => {
                 const selected = referenceIds.includes(entity.id)
-                return <button key={entity.id} disabled={editLocked} onClick={() => setReferenceIds(current => selected ? current.filter(id => id !== entity.id) : current.length < 9 ? [...current, entity.id] : current)} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs ${selected ? 'border-[var(--projector)] bg-[var(--projector)]/10' : 'border-[var(--line)] bg-white'}`}><img src={entity.selectedImage!.url} alt="" className="h-7 w-7 rounded object-cover" /><span>{entity.name}{entity.variant ? ` / ${entity.variant}` : ''}</span></button>
+                return <button key={entity.id} aria-pressed={selected} disabled={editLocked || (!selected && referenceIds.length >= model.maxImages)} onClick={() => setReferenceIds(current => selected ? current.filter(id => id !== entity.id) : current.length < model.maxImages ? [...current, entity.id] : current)} className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs ${selected ? 'border-[var(--projector)] bg-[var(--projector)]/10' : 'border-[var(--line)] bg-white'}`}><img src={entity.selectedImage!.url} alt="" className="h-7 w-7 rounded object-cover" /><span>{entity.name}{entity.variant ? ` / ${entity.variant}` : ''}</span></button>
               })}
               {!entities.length && <span className="text-xs text-[var(--muted)]">本集暂无已定稿图片，仍可纯文本生成。</span>}
             </div>
           </div>
           {shot.error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{shot.error}</p>}
+          {limitError && <p className="mt-3 text-xs text-red-700">{limitError}</p>}
+          {showOptimize && (
+            <div className="panel-muted mt-4 p-4">
+              <label><span className="label">本镜头优化要求</span>
+                <textarea className="field min-h-20 resize-y" rows={3} maxLength={5000} value={instruction} disabled={editLocked} onChange={event => setInstruction(event.target.value)} placeholder="例如：加强结尾的情绪特写，保留台词和动作顺序。" />
+              </label>
+              <div className="mt-3 flex items-center justify-end gap-2">
+                <button className="btn-secondary" disabled={editLocked} onClick={() => setShowOptimize(false)}>取消</button>
+                <button className="btn-primary" disabled={editLocked || Boolean(limitError) || !canOptimize || !instruction.trim()} onClick={() => void optimize()}>
+                  {optimizing ? <><Loader2 className="h-4 w-4 animate-spin" />优化中 · {optimizeTime}</> : '开始优化'}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="mt-5 flex flex-wrap gap-2">
-            <button className="btn-secondary" disabled={locked || !dirty || saving || shot.status === 'generating'} onClick={() => void save()}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} 保存镜头</button>
-            <button className="btn-primary" disabled={locked || generating || shot.status === 'generating' || !prompt.trim()} onClick={() => void generate()}>{generating || shot.status === 'generating' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}{shot.selectedVideo ? '再生成一个版本' : '生成分镜视频'}</button>
-            <button className="btn-danger ml-auto" disabled={locked || shot.status === 'generating'} onClick={() => void remove()}><Trash2 className="h-4 w-4" /> 删除</button>
+            <button className="btn-secondary" disabled={editLocked || !dirty || Boolean(limitError)} onClick={() => void save().catch(() => undefined)}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} 保存镜头</button>
+            <button className="btn-secondary" disabled={editLocked || !canOptimize} title={canOptimize ? '仅优化分镜正文' : '提示词需要包含「分镜提示词：」区块'} onClick={() => setShowOptimize(value => !value)}><Sparkles className="h-4 w-4" /> AI 优化</button>
+            {previousPrompt !== null && <button className="btn-secondary" disabled={editLocked} onClick={() => { setPrompt(previousPrompt); setPreviousPrompt(null) }}>撤销优化</button>}
+            <button className="btn-primary" disabled={editLocked || Boolean(limitError) || !prompt.trim()} onClick={() => void generate()}>{generating || shot.status === 'generating' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}{shot.selectedVideo ? '再生成一个版本' : '生成分镜视频'}</button>
+            <button className="btn-danger ml-auto" disabled={editLocked} onClick={() => void remove()}><Trash2 className="h-4 w-4" /> 删除</button>
           </div>
         </div>
         <div className="border-t border-[var(--line)] bg-[var(--navy)] p-4 text-white xl:border-l xl:border-t-0">
           <div className="timecode mb-3 flex items-center justify-between text-[10px] text-white/45"><span>VIDEO TAKE · {ratio}</span><span>{completeVideos.length} VERSIONS</span></div>
           <div className={`flex items-center justify-center overflow-hidden rounded-xl bg-black/45 ${ratio === '9:16' ? 'mx-auto aspect-[9/16] w-full max-w-[20rem]' : 'aspect-video w-full'}`}>
-            {activeVideo?.url ? <video key={activeVideo.url} src={activeVideo.url} controls preload="metadata" className="h-full w-full object-contain" /> : shot.status === 'generating' ? <div className="text-center text-xs text-white/60"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-[var(--projector)]" />Seedance 正在制作</div> : <Video className="h-10 w-10 text-white/15" />}
+            {activeVideo?.url ? (
+              unplayableVideo === activeVideo.url
+                ? <p className="p-4 text-center text-sm text-white/80">浏览器无法播放此视频。<br /><a className="underline" href={activeVideo.url} download>下载原片</a></p>
+                : <video key={activeVideo.url} src={activeVideo.url} onError={() => setUnplayableVideo(activeVideo.url)} controls playsInline preload="metadata" className="h-full w-full object-contain" />
+            ) : shot.status === 'generating' ? <div className="text-center text-xs text-white/60"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-[var(--projector)]" />Seedance 正在制作</div> : <Video className="h-10 w-10 text-white/15" />}
           </div>
           {completeVideos.length > 0 && <div className="mt-3 flex gap-2 overflow-x-auto">{completeVideos.map((video, index) => <button key={video.id} disabled={editLocked} onClick={() => void selectVideo(video.id)} className={`timecode rounded-lg border px-3 py-2 text-[10px] ${video.id === activeVideo?.id ? 'border-[var(--projector)] bg-[var(--projector)]/10 text-[var(--projector)]' : 'border-white/10 text-white/50'}`}>TAKE {String(index + 1).padStart(2, '0')}</button>)}</div>}
           {activeVideo && (

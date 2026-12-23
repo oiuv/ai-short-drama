@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { DEFAULT_PROJECT_GENRE, normalizeProjectRatio } from '@/config/project-options'
 import { getDefaultVideoStyle } from '@/config/video-styles'
 import { getDataDir, mediaUrl } from './local-media'
+import { getStoryboardReferenceTag } from './storyboard-references'
 import type {
   EditClip,
   EditDraft,
@@ -763,6 +764,28 @@ export function deleteEpisode(id: string): boolean {
   return db.prepare('DELETE FROM episodes WHERE id = ? AND deleted_at IS NULL').run(id).changes > 0
 }
 
+export class EntityNameConflictError extends Error {
+  constructor() {
+    super('项目中已存在同名同造型的素材，请修改名称或造型')
+  }
+}
+
+function assertEntityNameAvailable(
+  db: Database.Database,
+  projectId: string,
+  entity: Pick<Entity, 'kind' | 'name' | 'variant'>,
+  excludedId = '',
+): void {
+  const tag = getStoryboardReferenceTag(entity)
+  const candidates = db.prepare(`
+    SELECT name, variant FROM entities
+    WHERE project_id = ? AND kind = ? AND id != ? AND deleted_at IS NULL
+  `).all(projectId, entity.kind, excludedId) as Array<Pick<Entity, 'name' | 'variant'>>
+  if (candidates.some(item => getStoryboardReferenceTag({ ...item, kind: entity.kind }) === tag)) {
+    throw new EntityNameConflictError()
+  }
+}
+
 export function createEntity(projectId: string, input: {
   kind: EntityKind
   name: string
@@ -775,16 +798,21 @@ export function createEntity(projectId: string, input: {
   const db = getDb()
   const id = randomUUID()
   const timestamp = now()
-  db.prepare(`
-    INSERT INTO entities (
-      id, project_id, kind, name, variant, description, episodes_json, category, metadata_json,
-      selected_image_id, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
-  `).run(
-    id, projectId, input.kind, input.name, input.variant ?? '', input.description ?? '',
-    JSON.stringify(input.episodes ?? []), input.category ?? '', JSON.stringify(input.metadata ?? {}),
-    timestamp, timestamp,
-  )
+  const name = input.name.trim()
+  const variant = input.kind === 'character' ? input.variant?.trim() || '默认造型' : ''
+  db.transaction(() => {
+    assertEntityNameAvailable(db, projectId, { kind: input.kind, name, variant })
+    db.prepare(`
+      INSERT INTO entities (
+        id, project_id, kind, name, variant, description, episodes_json, category, metadata_json,
+        selected_image_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)
+    `).run(
+      id, projectId, input.kind, name, variant, input.description ?? '',
+      JSON.stringify(input.episodes ?? []), input.category ?? '', JSON.stringify(input.metadata ?? {}),
+      timestamp, timestamp,
+    )
+  }).immediate()
   return getEntity(id)!
 }
 
@@ -798,22 +826,26 @@ export function getEntity(id: string): Entity | null {
 
 export function updateEntity(id: string, fields: Partial<Pick<Entity, 'name' | 'variant' | 'description' | 'episodes' | 'category' | 'metadata'>>): Entity | null {
   const db = getDb()
-  const current = getEntity(id)
-  if (!current) return null
-  db.prepare(`
-    UPDATE entities SET name = ?, variant = ?, description = ?, episodes_json = ?, category = ?, metadata_json = ?, updated_at = ?
-    WHERE id = ?
-  `).run(
-    fields.name ?? current.name,
-    fields.variant ?? current.variant,
-    fields.description ?? current.description,
-    JSON.stringify(fields.episodes ?? current.episodes),
-    fields.category ?? current.category,
-    JSON.stringify(fields.metadata ?? current.metadata),
-    now(),
-    id,
-  )
-  return getEntity(id)
+  return db.transaction(() => {
+    const current = getEntity(id)
+    if (!current) return null
+    const name = fields.name?.trim() ?? current.name
+    const variant = current.kind === 'character' && fields.variant !== undefined
+      ? fields.variant.trim() || '默认造型'
+      : current.variant
+    if (name !== current.name || variant !== current.variant) {
+      assertEntityNameAvailable(db, current.projectId, { kind: current.kind, name, variant }, id)
+    }
+    db.prepare(`
+      UPDATE entities SET name = ?, variant = ?, description = ?, episodes_json = ?, category = ?, metadata_json = ?, updated_at = ?
+      WHERE id = ?
+    `).run(
+      name, variant, fields.description ?? current.description,
+      JSON.stringify(fields.episodes ?? current.episodes), fields.category ?? current.category,
+      JSON.stringify(fields.metadata ?? current.metadata), now(), id,
+    )
+    return getEntity(id)
+  }).immediate()
 }
 
 export function deleteEntity(id: string): boolean {

@@ -8,6 +8,7 @@ import {
   addEntityImage,
   addShotVideo,
   confirmAllDraftEpisodes,
+  createEntity,
   createEpisode,
   createProject,
   createShot,
@@ -29,6 +30,7 @@ import {
   saveEditDraft,
   setEditOutput,
   updateProject,
+  updateEntity,
   updateShot,
   updateShotVideo,
 } from './db'
@@ -72,6 +74,18 @@ afterEach(() => {
   vi.unstubAllEnvs()
   if (temporaryDataDir) rmSync(temporaryDataDir, { recursive: true, force: true })
   temporaryDataDir = ''
+})
+
+it('新增与改名避免相同素材标签，允许同一角色拥有不同造型', () => {
+  temporaryDataDir = mkdtempSync(path.join(tmpdir(), 'short-drama-entity-conflict-'))
+  vi.stubEnv('DATA_DIR', temporaryDataDir)
+  const project = createProject({ title: '素材', brief: '', genre: '悬疑复仇', visualStyle: '', ratio: '9:16' })
+  const original = createEntity(project.id, { kind: 'character', name: 'Lin Xia', variant: '常服' })
+  expect(() => createEntity(project.id, { kind: 'character', name: 'Lin_Xia', variant: '常服' })).toThrow('同名同造型')
+  const another = createEntity(project.id, { kind: 'character', name: 'Lin Xia', variant: '礼服' })
+  expect(() => updateEntity(another.id, { variant: ' 常服 ' })).toThrow('同名同造型')
+  expect(updateEntity(original.id, { description: '新的描述' })?.description).toBe('新的描述')
+  expect(getProjectBundle(project.id)?.entities.map(entity => entity.variant).sort()).toEqual(['常服', '礼服'])
 })
 
 describe('剧本分批生成数据事务', () => {

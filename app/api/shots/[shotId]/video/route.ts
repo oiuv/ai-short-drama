@@ -9,7 +9,7 @@ import {
 } from '@/lib/db'
 import { fileToDataUrl, saveRemoteFile } from '@/lib/local-media'
 import { createSeedanceTask, querySeedanceTask, type SeedanceContent } from '@/lib/providers/seedance'
-import { SEEDANCE_MODELS } from '@/lib/model-config'
+import { getSeedanceModel, SEEDANCE_26_MODEL, SEEDANCE_MODELS, validateSeedanceShot } from '@/lib/model-config'
 import {
   bindStoryboardReferencesForSeedance,
   getStoryboardReferenceTag,
@@ -21,11 +21,7 @@ export const maxDuration = 600
 export const dynamic = 'force-dynamic'
 
 const createSchema = z.object({
-  model: z.enum([
-    'doubao-seedance-2-0-260128',
-    'doubao-seedance-2-0-fast-260128',
-    'doubao-seedance-2-0-mini-260615',
-  ]).optional(),
+  model: z.string().refine(value => SEEDANCE_MODELS.some(model => model.id === value), '不支持的视频模型').optional(),
   resolution: z.enum(['480p', '720p', '1080p', '4k']).optional(),
 })
 
@@ -41,11 +37,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ sho
     const bundle = getProjectBundle(shot.projectId)!
     const episode = bundle.episodes.find(item => item.id === shot.episodeId)
     if (episode?.status !== 'confirmed') return fail('请先定稿本集剧本，再生成分镜视频', 409)
-    const requestedModel = body.model || process.env.SEEDANCE_MODEL || SEEDANCE_MODELS[0].id
-    const model = SEEDANCE_MODELS.find(item => item.id === requestedModel) ?? SEEDANCE_MODELS[0]
-    const resolution = body.resolution && model.resolutions.includes(body.resolution as never)
-      ? body.resolution
-      : '720p'
+    const model = getSeedanceModel(body.model || process.env.SEEDANCE_MODEL)
+    const resolution = body.resolution ?? '720p'
+    if (!model.resolutions.some(value => value === resolution)) return fail(`${model.name} 不支持 ${resolution}`, 400)
+    const limitError = validateSeedanceShot(model, shot.duration, shot.referenceEntityIds.length)
+    if (limitError) return fail(limitError, 400)
 
     const selectedReferences = shot.referenceEntityIds
       .map(id => bundle.entities.find(entity => entity.id === id))
@@ -60,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ sho
     if (unselectedTags.length) {
       return fail(`提示词引用了未选中的素材：${unselectedTags.map(getStoryboardReferenceTag).join('、')}`, 400)
     }
-    const prompt = bindStoryboardReferencesForSeedance(shot.prompt, selectedReferences)
+    const prompt = bindStoryboardReferencesForSeedance(shot.prompt, selectedReferences, model.id === SEEDANCE_26_MODEL)
     const content: SeedanceContent[] = [{ type: 'text', text: prompt }]
     for (const entity of selectedReferences) {
       content.push({

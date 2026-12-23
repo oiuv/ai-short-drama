@@ -1,4 +1,4 @@
-import { seedreamSizeForRatio, SEEDREAM_5_LITE_MODEL } from '../model-config'
+import { seedreamSizeForRatio, SEEDREAM_DEFAULT_MODEL } from '../model-config'
 import { fileToDataUrl, saveDataUrl } from '../local-media'
 
 interface SeedreamResponse {
@@ -13,14 +13,15 @@ export async function generateSeedreamImage(input: {
 }): Promise<{ path: string; prompt: string }> {
   const apiKey = process.env.VOLCENGINE_API_KEY
   if (!apiKey) throw new Error('未配置 VOLCENGINE_API_KEY')
-  const model = process.env.SEEDREAM_MODEL || SEEDREAM_5_LITE_MODEL
+  const model = process.env.SEEDREAM_MODEL || SEEDREAM_DEFAULT_MODEL
   const body: Record<string, unknown> = {
     model,
     prompt: input.prompt,
-    size: seedreamSizeForRatio(input.ratio),
+    size: seedreamSizeForRatio(input.ratio, model),
     sequential_image_generation: 'disabled',
     response_format: 'b64_json',
     output_format: 'png',
+    ...(model === SEEDREAM_DEFAULT_MODEL ? { background: 'opaque' } : {}),
     watermark: false,
     optimize_prompt_options: { mode: 'standard' },
   }

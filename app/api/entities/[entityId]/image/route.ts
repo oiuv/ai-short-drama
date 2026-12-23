@@ -34,10 +34,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ ent
       return ok(addEntityImage(entity.id, imagePath, '本地上传'))
     }
     const project = getProject(entity.projectId)!
-    const prompt = buildEntityImagePrompt(entity, project, body.threeView ?? true)
+    const threeView = body.threeView ?? true
+    const prompt = buildEntityImagePrompt(entity, project, threeView)
+    let ratio = '1:1'
+    if (entity.kind === 'scene') ratio = project.ratio
+    else if (threeView) ratio = '16:9'
+    else if (entity.kind === 'character') ratio = '3:4'
     const result = await generateSeedreamImage({
       prompt,
-      ratio: entity.kind === 'scene' ? project.ratio : '1:1',
+      ratio,
       referencePath: body.referenceCurrent ? entity.selectedImage?.path : null,
     })
     return ok(addEntityImage(entity.id, result.path, result.prompt))

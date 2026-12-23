@@ -68,9 +68,9 @@ const shot: Shot = {
 }
 const bundle: ProjectBundle = { project, episodes: [episode], entities: [yang, clinic], shots: [shot], edits: [] }
 
-function request(): Request {
+function request(model = 'doubao-seedance-2-0-260128'): Request {
   return new Request('http://localhost/api/shots/shot-1/video', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model }),
   })
 }
 
@@ -114,5 +114,25 @@ describe('POST /api/shots/[shotId]/video', () => {
     expect(response.status).toBe(400)
     expect(payload.error).toContain('@医馆_日')
     expect(mocks.createSeedanceTask).not.toHaveBeenCalled()
+  })
+
+  it('同一个 30 秒镜头在 2.0 被拦截，在 2.6 保留完整时长和 @图片引用', async () => {
+    mocks.getShot.mockReturnValue({ ...shot, duration: 30 })
+    mocks.getProjectBundle.mockReturnValue(bundle)
+    mocks.fileToDataUrl.mockResolvedValue('data:image/png;base64,dGVzdA==')
+    mocks.createSeedanceTask.mockResolvedValue('task-26')
+    const context = { params: Promise.resolve({ shotId: shot.id }) }
+    expect((await POST(request(), context)).status).toBe(400)
+    expect(mocks.createSeedanceTask).not.toHaveBeenCalled()
+    expect((await POST(request('doubao-seedance-2-6-261215'), context)).status).toBe(202)
+    expect(mocks.createSeedanceTask).toHaveBeenCalledWith(expect.objectContaining({
+      model: 'doubao-seedance-2-6-261215', duration: 30,
+      content: [
+        { type: 'text', text: expect.stringMatching(/@图片1[\s\S]*@图片2/) },
+        ...Array.from({ length: 2 }, () => ({
+          type: 'image_url', image_url: { url: 'data:image/png;base64,dGVzdA==' }, role: 'reference_image',
+        })),
+      ],
+    }))
   })
 })

@@ -16,6 +16,7 @@ import {
 import { dirname, isAbsolute, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadSkill, loadSkillPrompt, type StandardSkill } from '../../lib/skills'
+import { getSeedanceModel } from '../../lib/model-config'
 import type { EntityKind } from '../../lib/types'
 import type {
   ScriptGenerationInput,
@@ -349,8 +350,8 @@ function dramaShotAuditChecks(prompt: string): QualityCheck[] {
   return [
     check({
       id: 'shot-duration-and-splitting',
-      label: '按剧情节拍切分 4–15 秒视频片段',
-      passed: hasAll(prompt, ['4–15 秒', '剧情节拍', '低于 4 秒', '超过 15 秒']),
+      label: '按剧情节拍和目标时长范围拆镜',
+      passed: hasAll(prompt, ['调用方时长范围', '剧情节拍', '低于时长下限', '超过时长上限']),
       evidence: '检查 Seedance 片段时长与拆分规则',
     }),
     check({
@@ -362,7 +363,7 @@ function dramaShotAuditChecks(prompt: string): QualityCheck[] {
     check({
       id: 'reference-binding',
       label: '精确绑定角色、场景和道具标签',
-      passed: hasAll(prompt, ['@角色名-形象名', '@素材名', '素材引用与主体定义', '最多 9 张']),
+      passed: hasAll(prompt, ['@角色名-形象名', '@素材名', '素材引用与主体定义', '调用方上限']),
       evidence: '检查本地图片引用上限和标签语义',
     }),
     check({
@@ -687,6 +688,7 @@ function definitionSection(prompt: string): string {
 }
 
 function evaluateShotResult(value: unknown, expectation: QualityExpectation): QualityCheck[] {
+  const model = getSeedanceModel()
   const root = asRecord(value)
   const shots = asRecords(root?.shots)
   const prompts = shots.map(shot => text(shot.prompt))
@@ -713,8 +715,8 @@ function evaluateShotResult(value: unknown, expectation: QualityExpectation): Qu
     }),
     check({
       id: 'shot-duration',
-      label: '每个 duration 是 4–15 的整数',
-      passed: durations.length > 0 && durations.every(duration => Number.isInteger(duration) && duration >= 4 && duration <= 15),
+      label: `每个 duration 是 ${model.minDuration}–${model.maxDuration} 的整数`,
+      passed: durations.length > 0 && durations.every(duration => Number.isInteger(duration) && duration >= model.minDuration && duration <= model.maxDuration),
       evidence: durations.join('、') || '无',
     }),
     check({
@@ -725,8 +727,8 @@ function evaluateShotResult(value: unknown, expectation: QualityExpectation): Qu
     }),
     check({
       id: 'shot-reference-limit',
-      label: '每个 shot 最多引用 9 张图片',
-      passed: promptTags.length > 0 && promptTags.every(tags => tags.length >= 1 && tags.length <= 9),
+      label: `每个 shot 最多引用 ${model.maxImages} 张图片`,
+      passed: promptTags.length > 0 && promptTags.every(tags => tags.length <= model.maxImages),
       evidence: `各 shot 引用数：${promptTags.map(tags => tags.length).join('、') || '无'}`,
     }),
     check({

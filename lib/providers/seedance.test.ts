@@ -38,13 +38,32 @@ describe('Seedance provider', () => {
     })
   })
 
+  it('2.6 显式提交 30 秒图片参考生视频并拒绝 480p', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json({ id: 'task-26' }))
+    vi.stubEnv('VOLCENGINE_API_KEY', 'test-key')
+    vi.stubGlobal('fetch', fetchMock)
+    const content = [
+      { type: 'text', text: '让图片1中的人物缓慢转身。' },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,dGVzdA==' }, role: 'reference_image' },
+    ] as const
+    const input = { model: 'doubao-seedance-2-6-261215', content: [...content], ratio: '9:16', duration: 30 }
+    await expect(createSeedanceTask({ ...input, resolution: '480p' })).rejects.toThrow('480p')
+    await expect(createSeedanceTask({ ...input, resolution: '1080p' })).resolves.toBe('task-26')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      ...input, resolution: '1080p', generate_audio: true, watermark: false, return_last_frame: true,
+      output_format: 'mp4', omni_reference_task_type: 'reference',
+    })
+  })
+
   it('查询任务时设置超时并解析成功结果', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(
       JSON.stringify({
         status: 'succeeded',
         content: { video_url: 'https://example.com/video.mp4' },
-        duration: 5,
-        resolution: '720p',
+        duration: 30,
+        resolution: '1080p',
       }),
       { status: 200 },
     ))
@@ -54,8 +73,8 @@ describe('Seedance provider', () => {
     await expect(querySeedanceTask('task-1')).resolves.toMatchObject({
       status: 'succeeded',
       videoUrl: 'https://example.com/video.mp4',
-      duration: 5,
-      resolution: '720p',
+      duration: 30,
+      resolution: '1080p',
     })
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal)
   })

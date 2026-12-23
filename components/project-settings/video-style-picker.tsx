@@ -90,7 +90,6 @@ export function VideoStylePicker({ value, onChange, disabled = false }: VideoSty
           >
             <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--line)] px-5 py-4 md:px-6 md:py-5">
               <div>
-                <div className="label">Visual library · 39 looks</div>
                 <h3 id="video-style-dialog-title" className="display-type text-2xl font-semibold">选择视觉风格</h3>
                 <p className="mt-1 text-xs text-[var(--muted)]">统一角色、场景、道具和分镜的画面语言。</p>
               </div>
@@ -129,6 +128,7 @@ export function VideoStylePicker({ value, onChange, disabled = false }: VideoSty
                   return (
                     <button
                       key={style.id}
+                      title={style.description}
                       type="button"
                       aria-pressed={selected}
                       onClick={() => {
@@ -149,7 +149,7 @@ export function VideoStylePicker({ value, onChange, disabled = false }: VideoSty
                         className="object-cover transition duration-300 group-hover:scale-105"
                       />
                       <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/5 to-transparent" />
-                      <span className="absolute inset-x-0 bottom-0 px-2.5 py-2 text-xs font-semibold text-white">{style.label}</span>
+                      <span className="absolute inset-x-0 bottom-0 px-2.5 py-2 text-xs font-semibold text-white">{style.label}<span className="mt-0.5 block text-[10px] font-normal text-white/85">{style.description}</span></span>
                       {selected && (
                         <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--projector)] text-[var(--navy)] shadow">
                           <Check className="h-3 w-3" />

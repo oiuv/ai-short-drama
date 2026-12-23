@@ -3,11 +3,16 @@ import { createShot, getProjectBundle, replaceStoryboard } from '@/lib/db'
 import { generateStoryboard } from '@/lib/providers/deepseek'
 import { resolveStoryboardReferenceEntities } from '@/lib/storyboard-references'
 import { fail, ok } from '@/lib/api'
+import { getSeedanceModel, SEEDANCE_MODELS, validateSeedanceShot } from '@/lib/model-config'
 
 export const maxDuration = 600
 
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('generate'), episodeId: z.string().uuid() }),
+  z.object({
+    action: z.literal('generate'),
+    episodeId: z.string().uuid(),
+    model: z.string().refine(value => SEEDANCE_MODELS.some(model => model.id === value), '不支持的视频模型').optional(),
+  }),
   z.object({ action: z.literal('add'), episodeId: z.string().uuid() }),
 ])
 
@@ -29,7 +34,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
       entity.episodes.length === 0 || entity.episodes.includes(episode.episodeNumber)
     ))
 
+    const model = getSeedanceModel(body.model || process.env.SEEDANCE_MODEL)
     const generated = await generateStoryboard({
+      model,
       episodeNumber: episode.episodeNumber,
       episodeTitle: episode.title,
       episodeContent: episode.content,
@@ -50,7 +57,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
     })
     const shots = generated.shots.map((shot, index) => {
       const references = resolveStoryboardReferenceEntities(shot.prompt, episodeEntities)
-      if (references.length > 9) throw new Error(`分镜 ${index + 1} 引用了 ${references.length} 张图片，Seedance 最多支持 9 张`)
+      const limitError = validateSeedanceShot(model, shot.duration, references.length)
+      if (limitError) throw new Error(`分镜 ${index + 1}：${limitError}`)
       return {
         shotOrder: index + 1,
         prompt: shot.prompt,

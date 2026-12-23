@@ -4,11 +4,16 @@ import { DiagnosticError, type PublicDiagnostics } from '../diagnostic-error'
 import {
   DEEPSEEK_DEFAULT_MODEL,
   DEEPSEEK_MAX_OUTPUT_TOKENS,
+  getSeedanceModel,
   MAX_SCRIPT_EPISODES_PER_REQUEST,
+  MAX_SHOT_DURATION,
+  SEEDANCE_26_MODEL,
+  type SeedanceModel,
 } from '../model-config'
 import type { EntityKind, GeneratedScript, GeneratedStoryboard } from '../types'
 import { getStoryboardReferenceTag } from '../storyboard-references'
 import { loadSkillPrompt } from '../skills'
+import { replaceShotPromptBody } from '../shot-prompt-sections'
 
 const generatedScriptSchema = z.object({
   summary: z.object({
@@ -51,7 +56,7 @@ const generatedScriptSchema = z.object({
   })),
 })
 
-const generatedStoryboardSchema = z.object({
+const generatedStoryboardSchema = (model: SeedanceModel) => z.object({
   shots: z.array(z.object({
     shotOrder: z.number().int().positive(),
     sceneName: z.string().default(''),
@@ -59,7 +64,7 @@ const generatedStoryboardSchema = z.object({
     action: z.string().default(''),
     dialogue: z.string().default(''),
     prompt: z.string().min(1),
-    duration: z.number().int().min(4).max(15),
+    duration: z.number().int().min(model.minDuration).max(model.maxDuration),
   })).min(1),
 })
 
@@ -255,6 +260,12 @@ async function callDeepSeekJson<Schema extends z.ZodTypeAny>(
           'empty_content',
           metadata,
         )
+      }
+      if (metadata.finishReason === 'length' || metadata.finishReason === 'content_filter') {
+        const message = metadata.finishReason === 'length'
+          ? 'DeepSeek 输出达到长度上限，未完成；请缩短本次创作范围后重试'
+          : 'DeepSeek 输出被内容审核中止，未获得完整结果'
+        throw createDeepSeekError(message, diagnosticBase, 'response_parse', metadata)
       }
 
       let extracted: unknown
@@ -806,6 +817,7 @@ export async function generateStoryboard(input: {
   episodeContent: string
   visualStyle: string
   ratio: string
+  model?: SeedanceModel
   entities: Array<{
     name: string
     variant: string
@@ -816,6 +828,7 @@ export async function generateStoryboard(input: {
   }>
 }): Promise<GeneratedStoryboard> {
   const systemPrompt = await loadSkillPrompt('drama-shot-prompt')
+  const model = input.model ?? getSeedanceModel()
   const visualStyle = resolveVideoStylePrompt(input.visualStyle)
 
   const entityText = input.entities.map(entity => {
@@ -827,6 +840,7 @@ export async function generateStoryboard(input: {
   }).join('\n')
   const userPrompt = `请使用本 Skill 拆分以下单集剧本。素材引用必须逐字使用“可用素材”清单提供的 @标签，并且每个标签只在“素材引用与主体定义”段出现一次；后续分镜用纯文本名称指代。输出严格遵循 Skill 的 JSON 契约。
 
+${storyboardModelInstructions(model)}
 第 ${input.episodeNumber} 集：${input.episodeTitle}
 画面比例：${input.ratio}
 视觉风格：${visualStyle}
@@ -836,7 +850,7 @@ ${entityText || '暂无素材'}
 
 本集剧本：
 ${input.episodeContent}`
-  const generated = await callDeepSeekJson(systemPrompt, userPrompt, generatedStoryboardSchema)
+  const generated = await callDeepSeekJson(systemPrompt, userPrompt, generatedStoryboardSchema(model))
   return {
     shots: generated.shots
       .sort((a, b) => a.shotOrder - b.shotOrder)
@@ -846,6 +860,39 @@ ${input.episodeContent}`
         duration: shot.duration,
       })),
   }
+}
+
+function storyboardModelInstructions(model: SeedanceModel): string {
+  const dialogue = model.id === SEEDANCE_26_MODEL
+    ? '使用自然语言和引号写对白，注明说话人。需要精确控制节奏时才标连续的整数秒区间。'
+    : '使用镜头序号，不标子镜头秒数。对白用花括号，环境音用尖括号，音乐用全角圆括号。'
+  return `目标视频模型：${model.name}；每段 ${model.minDuration}–${model.maxDuration} 秒；最多 ${model.maxImages} 张参考图。${dialogue}`
+}
+
+export async function optimizeStoryboardShot(input: {
+  model: SeedanceModel
+  episodeContent: string
+  ratio: string
+  prompt: string
+  duration: number
+  instruction: string
+}) {
+  const skill = await loadSkillPrompt('drama-shot-prompt')
+  const result = await callDeepSeekJson(skill, `模式：optimize_shot
+${storyboardModelInstructions(input.model)}
+画幅：${input.ratio}
+当前分镜时长：${input.duration} 秒
+请按局部优化契约返回 shotPromptBody 和 warning。
+
+${JSON.stringify({
+    本集剧本: input.episodeContent,
+    当前完整提示词: input.prompt,
+    局部优化要求: input.instruction,
+  })}`, z.object({
+    shotPromptBody: z.string().trim().min(1).max(20_000),
+    warning: z.string().max(500).default(''),
+  }))
+  return { prompt: replaceShotPromptBody(input.prompt, result.shotPromptBody), warning: result.warning }
 }
 
 /**
@@ -864,7 +911,7 @@ export async function judgeShortDramaSkillQuality(input: {
 请把结构合法性视为最低门槛，重点检查以下专业质量：
 1. script-brief：用户硬约束是否完整保留，人物目标、阻力、失败代价、因果链、爽点升级和关键场景是否具体且可执行，是否越权写成剧本。
 2. drama-script：首集钩子是否及时，压迫与反击是否匹配，每场是否产生行动或信息变化，台词是否推进冲突，人物动机和证据链是否连贯，正文是否可见、可听、可拍摄，角色/空镜场景/道具资产是否忠于正文且相互解耦。
-3. drama-shot-prompt：是否完整覆盖剧本且没有添加剧情，4–15 秒切分是否符合自然表演，镜头语言、动作起止、空间关系和声音是否可执行，参考资产是否精确绑定，跨 shot 连续性是否稳定。
+3. drama-shot-prompt：是否完整覆盖剧本且没有添加剧情，4–${MAX_SHOT_DURATION} 秒切分是否符合自然表演与目标模型限制，镜头语言、动作起止、空间关系和声音是否可执行，参考资产是否精确绑定，跨 shot 连续性是否稳定。
 4. 整体链路：上游信息是否在下游保真传递，最终结果是否达到可继续生成参考图和 Seedance 视频的标准。
 
 阶段输入边界：script-brief 只接收原始创作想法、剧名、题材、视觉风格和比例；当前批次的集数、场次、反击止步点等 scriptInstruction 会由调用方绕过 brief，直接与优化后的 brief 一起传给 drama-script。不要因为 script-brief 没有重复它从未接收的 scriptInstruction 而扣分；只检查这项约束是否在 drama-script 及下游实际落实。

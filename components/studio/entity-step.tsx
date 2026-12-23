@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ImagePlus, Loader2, Maximize2, Plus, RefreshCw, Sparkles, Trash2, Upload, X } from 'lucide-react'
+import { ImagePlus, Loader2, Maximize2, Plus, RefreshCw, Search, Sparkles, Trash2, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { confirmToast } from '@/components/confirm-toast'
 import { ImageLightbox } from '@/components/image-lightbox'
@@ -24,6 +24,10 @@ const CONFIG = {
 export function EntityStep({ kind, bundle, refresh }: Props) {
   const config = CONFIG[kind]
   const entities = useMemo(() => bundle.entities.filter(entity => entity.kind === kind), [bundle.entities, kind])
+  const [query, setQuery] = useState('')
+  const keyword = query.trim().toLowerCase()
+  const visibleEntities = entities.filter(entity => [entity.name, entity.variant, entity.description]
+    .some(value => value.toLowerCase().includes(keyword)))
   const [showAdd, setShowAdd] = useState(false)
   const [threeView, setThreeView] = useState(kind !== 'scene')
   const workingIdsRef = useRef(new Set<string>())
@@ -199,7 +203,7 @@ export function EntityStep({ kind, bundle, refresh }: Props) {
         <div>
           <div className="label">{config.eyebrow}</div>
           <h3 className="display-type text-2xl font-semibold">{config.title}</h3>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--muted)]">Seedream 5.0 Lite 只返回 Base64，服务端随即写入本地媒体目录；所有版本可回看和切换。</p>
+          <p className="mt-1 max-w-2xl text-sm text-[var(--muted)]">Seedream 生成的参考图保存到本地，支持回看与切换版本。</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {kind !== 'scene' && <label className="mr-2 flex items-center gap-2 text-xs text-[var(--muted)]"><input type="checkbox" checked={threeView} disabled={batching} onChange={e => setThreeView(e.target.checked)} /> 三视图设定稿</label>}
@@ -208,15 +212,26 @@ export function EntityStep({ kind, bundle, refresh }: Props) {
         </div>
       </section>
 
+      {entities.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative min-w-0 flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+            <input type="search" aria-label={`搜索${config.title}`} className="field !pl-10" value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索名称、造型或视觉描述" />
+          </div>
+          <span role="status" className="text-xs text-[var(--muted)]">显示 {visibleEntities.length} / {entities.length} · 批量补图适用于本页全部缺图素材</span>
+        </div>
+      )}
       {entities.length === 0 ? (
         <button className="panel flex w-full flex-col items-center border-dashed py-24 text-center hover:border-[var(--projector)]" disabled={batching} onClick={() => setShowAdd(true)}>
           <ImagePlus className="mb-4 h-10 w-10" style={{ color: config.accent }} />
           <strong>{config.empty}</strong>
           <span className="mt-2 text-sm text-[var(--muted)]">点击添加第一份档案。</span>
         </button>
+      ) : visibleEntities.length === 0 ? (
+        <p className="panel p-8 text-center text-sm text-[var(--muted)]">没有匹配的素材，试试其他关键词。</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {entities.map(entity => (
+          {visibleEntities.map(entity => (
             <EntityCard
               key={entity.id}
               entity={entity}

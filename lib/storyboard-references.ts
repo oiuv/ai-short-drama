@@ -96,17 +96,17 @@ export function resolveStoryboardReferenceEntities<T extends ReferenceEntity>(
     })
 }
 
-function fallbackDefinition(entity: ReferenceEntity, imageNumber: number): string {
+function fallbackDefinition(entity: ReferenceEntity, imageTag: string): string {
   if (entity.kind === 'character') {
     const role = typeof entity.metadata.role === 'string' && /protagonist|主角/i.test(entity.metadata.role)
       ? '主角'
       : '角色'
-    return `- 将 图片${imageNumber} 定义为${role}「${entity.name}」，保持面部、发型和服装一致`
+    return `- 将 ${imageTag} 定义为${role}「${entity.name}」，保持面部、发型和服装一致`
   }
   if (entity.kind === 'scene') {
-    return `- 将 图片${imageNumber} 定义为场景「${entity.name}」，保持空间结构、陈设和光影氛围一致`
+    return `- 将 ${imageTag} 定义为场景「${entity.name}」，保持空间结构、陈设和光影氛围一致`
   }
-  return `- 将 图片${imageNumber} 定义为道具「${entity.name}」，保持形状、材质和颜色一致`
+  return `- 将 ${imageTag} 定义为道具「${entity.name}」，保持形状、材质和颜色一致`
 }
 
 /**
@@ -116,7 +116,9 @@ function fallbackDefinition(entity: ReferenceEntity, imageNumber: number): strin
 export function bindStoryboardReferencesForSeedance(
   prompt: string,
   references: readonly ReferenceEntity[],
+  useAtPrefix = false,
 ): string {
+  const imageTag = (number: number) => `${useAtPrefix ? '@' : ''}图片${number}`
   const numbered = references.map((entity, index) => ({
     entity,
     imageNumber: index + 1,
@@ -129,12 +131,12 @@ export function bindStoryboardReferencesForSeedance(
 
   let result = prompt
   for (const [tag, imageNumber] of [...replacementByTag.entries()].sort((left, right) => right[0].length - left[0].length)) {
-    result = replaceExactTag(result, tag, `图片${imageNumber}`)
+    result = replaceExactTag(result, tag, imageTag(imageNumber))
   }
 
   const missingDefinitions = numbered
     .filter(item => !includesExactTag(prompt, item.tag))
-    .map(item => fallbackDefinition(item.entity, item.imageNumber))
+    .map(item => fallbackDefinition(item.entity, imageTag(item.imageNumber)))
   if (!missingDefinitions.length) return result
 
   const header = /^素材引用与主体定义[:：][ \t]*$/m

@@ -21,13 +21,14 @@ describe('Seedream provider', () => {
       data: [{ b64_json: 'generated-image' }],
     }), { status: 200 }))
     vi.stubEnv('VOLCENGINE_API_KEY', 'test-key')
+    vi.stubEnv('SEEDREAM_MODEL', '')
     vi.stubGlobal('fetch', fetchMock)
     mediaMocks.fileToDataUrl.mockResolvedValue('data:image/png;base64,reference-image')
     mediaMocks.saveDataUrl.mockResolvedValue('images/generated.png')
 
     await expect(generateSeedreamImage({
       prompt: '角色完整提示词',
-      ratio: '1:1',
+      ratio: '16:9',
       referencePath: 'images/reference.png',
     })).resolves.toEqual({ path: 'images/generated.png', prompt: '角色完整提示词' })
 
@@ -36,12 +37,13 @@ describe('Seedream provider', () => {
     expect(request?.[0]).toBe('https://ark.cn-beijing.volces.com/api/v3/images/generations')
     expect(request?.[1]?.signal).toBeInstanceOf(AbortSignal)
     expect(body).toEqual({
-      model: 'doubao-seedream-5-0-260128',
+      model: 'doubao-seedream-5-5-261028',
       prompt: '角色完整提示词',
-      size: '2048x2048',
+      size: '2816x1584',
       sequential_image_generation: 'disabled',
       response_format: 'b64_json',
       output_format: 'png',
+      background: 'opaque',
       watermark: false,
       optimize_prompt_options: { mode: 'standard' },
       image: 'data:image/png;base64,reference-image',

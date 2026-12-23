@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DiagnosticError } from '../diagnostic-error'
-import { DEEPSEEK_DEFAULT_MODEL, DEEPSEEK_MAX_OUTPUT_TOKENS } from '../model-config'
+import { DEEPSEEK_DEFAULT_MODEL, DEEPSEEK_MAX_OUTPUT_TOKENS, SEEDANCE_MODELS } from '../model-config'
 import {
   generateScript,
   generateStoryboard,
   judgeShortDramaSkillQuality,
   optimizeScriptBrief,
+  optimizeStoryboardShot,
 } from './deepseek'
 
 function episodeContent(locationPrefix: string, sceneCount = 10): string {
@@ -566,6 +567,46 @@ describe('DeepSeek provider', () => {
     expect(userPrompt).toContain('@旧仓库_夜晚')
     expect(userPrompt).toContain('音色描述：青年女声，音调中低，冷静清晰')
     expect(userPrompt).not.toContain('音频参考')
+  })
+
+  it('用目标模型约束拆镜并拒绝截断的结构化结果', async () => {
+    vi.stubEnv('DEEPSEEK_API_KEY', 'test-key')
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const response = (finish_reason: string) => Response.json({
+      choices: [{ finish_reason, message: { content: JSON.stringify({
+        shots: [{ shotOrder: 1, prompt: '分镜提示词：\n镜头1：固定机位。', duration: 25 }],
+      }) } }],
+    })
+    const fetchMock = vi.fn(async (_request: RequestInfo | URL, _init?: RequestInit) => response('stop'))
+      .mockImplementationOnce(async () => response('length'))
+    vi.stubGlobal('fetch', fetchMock)
+    const input = { episodeNumber: 1, episodeTitle: '证据', episodeContent: '林夏发现证据。', visualStyle: '写实', ratio: '9:16', entities: [] }
+    await expect(generateStoryboard({ ...input, model: SEEDANCE_MODELS[0] })).rejects.toThrow('达到长度上限')
+    await expect(generateStoryboard({ ...input, model: SEEDANCE_MODELS[1] })).rejects.toThrow('duration')
+    await expect(generateStoryboard({ ...input, model: SEEDANCE_MODELS[0] })).resolves.toMatchObject({
+      shots: [{ duration: 25 }],
+    })
+    const request = JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))
+    expect(request.messages[1].content).toContain('Seedance 2.6；每段 4–30 秒；最多 30 张参考图')
+  })
+
+  it('局部优化传入当前剧本和时长，并且只替换分镜正文', async () => {
+    vi.stubEnv('DEEPSEEK_API_KEY', 'test-key')
+    const body = '镜头1：近景，林夏拉开抽屉。'
+    const fetchMock = vi.fn(async (_request: RequestInfo | URL, _init?: RequestInit) => Response.json({
+      choices: [{ message: { content: JSON.stringify({ shotPromptBody: body, warning: '注意动作节奏' }) } }],
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const prefix = '素材引用与主体定义:\n@林夏-常服\n\n分镜提示词:\n'
+    const suffix = '\n\n风格与画质:\n电影质感'
+    await expect(optimizeStoryboardShot({
+      model: SEEDANCE_MODELS[0], episodeContent: '林夏发现证据。', ratio: '9:16',
+      prompt: prefix + '镜头1：林夏拉开抽屉。' + suffix, duration: 20, instruction: '改用近景',
+    })).resolves.toEqual({ prompt: prefix + body + suffix, warning: '注意动作节奏' })
+    const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))
+    expect(request.messages[1].content).toContain('模式：optimize_shot')
+    expect(request.messages[1].content).toContain('当前分镜时长：20 秒')
+    expect(request.messages[1].content).toContain('林夏发现证据。')
   })
 
   it('真实 Skill 质量评审复用生产 DeepSeek 参数并返回结构化评分', async () => {

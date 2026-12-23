@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import { deleteShot, getShot, updateShot } from '@/lib/db'
 import { fail, ok } from '@/lib/api'
+import { MAX_SHOT_DURATION, MAX_SHOT_IMAGES } from '@/lib/model-config'
 
 const updateSchema = z.object({
   prompt: z.string().max(20_000).optional(),
-  duration: z.number().int().min(4).max(15).optional(),
-  referenceEntityIds: z.array(z.string().uuid()).max(9).optional(),
+  duration: z.number().int().min(4).max(MAX_SHOT_DURATION).optional(),
+  referenceEntityIds: z.array(z.string().uuid()).max(MAX_SHOT_IMAGES).optional(),
   selectedVideoId: z.string().uuid().optional(),
 })
 

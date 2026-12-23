@@ -22,16 +22,17 @@ describe('project creation options', () => {
   })
 
   it('contains the complete migrated XuefengAI style library', () => {
-    expect(VIDEO_STYLES).toHaveLength(39)
-    expect(VIDEO_STYLES.filter(style => style.category === 'live-action')).toHaveLength(16)
-    expect(VIDEO_STYLES.filter(style => style.category === '2d')).toHaveLength(12)
-    expect(VIDEO_STYLES.filter(style => style.category === '3d')).toHaveLength(11)
+    expect(VIDEO_STYLES).toHaveLength(52)
+    expect(VIDEO_STYLES.filter(style => style.category === 'live-action')).toHaveLength(18)
+    expect(VIDEO_STYLES.filter(style => style.category === '2d')).toHaveLength(18)
+    expect(VIDEO_STYLES.filter(style => style.category === '3d')).toHaveLength(16)
+    expect(new Set(VIDEO_STYLES.map(style => style.promptValue)).size).toBe(52)
     expect(getDefaultVideoStyle().id).toBe('cinematic')
   })
 
   it('uses local previews and resolves the full generation prompt', () => {
     for (const style of VIDEO_STYLES) {
-      expect(style.previewImageUrl).toMatch(/^\/style-previews\/.+\.webp$/)
+      expect(style.previewImageUrl).toMatch(/^\/images\/drama-styles\/.+\.webp$/)
       expect(existsSync(path.join(process.cwd(), 'public', style.previewImageUrl))).toBe(true)
       expect(resolveVideoStylePrompt(style.promptValue)).toBe(style.generationPrompt)
     }

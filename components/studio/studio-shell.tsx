@@ -26,7 +26,7 @@ const STEPS = [
   { key: 'edit' as const, label: '剪辑', note: '排序与成片', icon: Scissors },
 ]
 
-export function StudioShell({ projectId }: { projectId: string }) {
+export function StudioShell({ projectId, defaultVideoModel }: { projectId: string; defaultVideoModel: string }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const requested = searchParams.get('step')
@@ -119,10 +119,10 @@ export function StudioShell({ projectId }: { projectId: string }) {
           </header>
           <div className="scrollbar-thin min-h-[calc(100vh-4rem)] overflow-y-auto p-4 md:p-7 lg:h-[calc(100vh-4rem)]">
             {activeStep === 'script' && <ScriptStep bundle={bundle} refresh={refresh} />}
-            {activeStep === 'character' && <EntityStep kind="character" bundle={bundle} refresh={refresh} />}
-            {activeStep === 'scene' && <EntityStep kind="scene" bundle={bundle} refresh={refresh} />}
-            {activeStep === 'prop' && <EntityStep kind="prop" bundle={bundle} refresh={refresh} />}
-            {activeStep === 'storyboard' && <StoryboardStep bundle={bundle} refresh={refresh} />}
+            {activeStep === 'character' && <EntityStep key="character" kind="character" bundle={bundle} refresh={refresh} />}
+            {activeStep === 'scene' && <EntityStep key="scene" kind="scene" bundle={bundle} refresh={refresh} />}
+            {activeStep === 'prop' && <EntityStep key="prop" kind="prop" bundle={bundle} refresh={refresh} />}
+            {activeStep === 'storyboard' && <StoryboardStep bundle={bundle} refresh={refresh} defaultModel={defaultVideoModel} />}
             {activeStep === 'edit' && <EditorStep bundle={bundle} refresh={refresh} />}
           </div>
         </section>
